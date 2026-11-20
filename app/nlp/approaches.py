@@ -17,6 +17,7 @@ from app.config import settings
 from app.ingestion.extract import SlidePage
 from app.ingestion.segment import Segment, segment_page
 from app.nlp.classifier import SegmentClassifier
+from app.nlp.dedup import deduplicate
 from app.nlp.generator import LLMClient, LLMError
 from app.nlp.rulebased import generate_from_segments
 from app.nlp.verify import verify_answer
@@ -214,6 +215,9 @@ def run_llm_approach(
     hits = llm.cache_hits - cache_hits_before
     if hits:
         report.notes.append(f"{hits} LLM response(s) served from cache.")
+    cards, duplicates = deduplicate(cards)
+    if duplicates:
+        report.notes.append(f"Dropped {len(duplicates)} near-duplicate card(s).")
     return _finalise(cards, page_texts, verify=True, report=report), report
 
 
