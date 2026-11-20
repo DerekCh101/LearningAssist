@@ -113,7 +113,7 @@ def to_markdown(results: dict) -> str:
     else:
         lines.append("| Approach | Cards | Grounded precision | Page coverage |")
         lines.append("|---|---|---|---|")
-    for name, r in results.items():
+    for r in results.values():
         label = r["report"]["label"]
         if has_gold:
             gold = r.get("gold", {}).get("gold_recall", 0.0)
@@ -124,7 +124,7 @@ def to_markdown(results: dict) -> str:
         else:
             lines.append(f"| {label} | {r['cards']} | {r['grounded_precision']:.0%} | {r['page_coverage']:.0%} |")
     lines.append("")
-    for name, r in results.items():
+    for r in results.values():
         lines.append(f"## {r['report']['label']}")
         for note in r["report"]["notes"]:
             lines.append(f"- {note}")

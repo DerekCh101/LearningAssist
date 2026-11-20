@@ -29,7 +29,7 @@ def test_pdf_extraction_pages(samples):
     pages = extract(samples["pdf"])
     assert len(pages) == 3
     assert "machine learning" in pages[0].text.lower()
-    qualities = dict((p.page_no, q) for p, q in with_quality(pages))
+    qualities = {p.page_no: q for p, q in with_quality(pages)}
     assert qualities[1] == "good"
 
 

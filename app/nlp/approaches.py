@@ -10,8 +10,9 @@ happened (useful for the §4 comparison and §2 evaluation).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any
 
 from app.config import settings
 from app.ingestion.extract import SlidePage

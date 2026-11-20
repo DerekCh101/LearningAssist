@@ -46,7 +46,7 @@ def make_pptx(path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     prs = Presentation()
     layout = prs.slide_layouts[5]  # title only
-    for i, lines in enumerate(SAMPLE_PAGES, start=1):
+    for lines in SAMPLE_PAGES:
         slide = prs.slides.add_slide(layout)
         title = slide.shapes.title
         title.text = lines[0]

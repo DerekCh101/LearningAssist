@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== lint =="
+uv run ruff check app scripts tests
+
 echo "== tests =="
 uv run pytest -q
 

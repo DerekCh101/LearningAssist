@@ -8,6 +8,7 @@ The API key file is written with owner-only permissions where the OS supports it
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -47,10 +48,8 @@ def save_overrides(data_dir: Path, overrides: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(filtered, indent=2), encoding="utf-8")
-    try:
+    with contextlib.suppress(OSError):  # pragma: no cover - platform dependent
         os.chmod(tmp, 0o600)
-    except OSError:  # pragma: no cover - platform dependent
-        pass
     tmp.replace(path)
 
 

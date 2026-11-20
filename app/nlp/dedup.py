@@ -7,7 +7,8 @@ answers while preserving the earliest (lowest page number) card.
 from __future__ import annotations
 
 import re
-from typing import Iterable, Protocol, TypeVar
+from collections.abc import Iterable
+from typing import Protocol
 
 _WORD = re.compile(r"[A-Za-z0-9]+|[\u4e00-\u9fff]")
 _STOP = {
@@ -34,10 +35,7 @@ class CardLike(Protocol):
     answer: str
 
 
-T = TypeVar("T", bound=CardLike)
-
-
-def deduplicate(cards: Iterable[T], threshold: float = 0.75) -> tuple[list[T], list[T]]:
+def deduplicate[T: CardLike](cards: Iterable[T], threshold: float = 0.75) -> tuple[list[T], list[T]]:
     """Return (kept, dropped). Exact and near-duplicates are dropped."""
     kept: list[T] = []
     dropped: list[T] = []

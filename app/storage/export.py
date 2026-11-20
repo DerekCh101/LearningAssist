@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import csv
 import io
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 from app.study.scheduler import initial_state
 
@@ -32,8 +33,8 @@ def to_csv(cards: Iterable[dict[str, Any]]) -> str:
 
 def to_anki_tsv(cards: Iterable[dict[str, Any]], deck_name: str = "LearningAssist") -> str:
     lines = [
-        f"#separator:tab",
-        f"#html:false",
+        "#separator:tab",
+        "#html:false",
         f"#deck:{deck_name}",
     ]
     for card in _rows(cards):

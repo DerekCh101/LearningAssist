@@ -14,8 +14,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from app.config import settings
 
@@ -105,7 +106,7 @@ class SegmentClassifier:
                 examples.append((text, label))
         return examples
 
-    def fit(self, examples: Iterable[tuple[str, str]]) -> "SegmentClassifier":
+    def fit(self, examples: Iterable[tuple[str, str]]) -> SegmentClassifier:
         from sklearn.feature_extraction.text import TfidfVectorizer
         from sklearn.linear_model import LogisticRegression
 
@@ -129,7 +130,7 @@ class SegmentClassifier:
         with open(path, "wb") as fh:
             pickle.dump({"model": self.model, "vectorizer": self.vectorizer}, fh)
 
-    def load(self, path: Path | str) -> "SegmentClassifier":
+    def load(self, path: Path | str) -> SegmentClassifier:
         import pickle
 
         with open(path, "rb") as fh:
