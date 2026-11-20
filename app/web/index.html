@@ -15,17 +15,18 @@
         <p class="tagline">Page-grounded flashcards from your own lecture slides</p>
       </div>
     </div>
-    <nav id="tabs" class="tabs">
-      <button data-tab="generate" class="tab active">Generate</button>
-      <button data-tab="decks" class="tab">Decks</button>
-      <button data-tab="study" class="tab">Study</button>
-      <button data-tab="settings" class="tab">Settings</button>
+    <nav id="tabs" class="tabs" role="tablist" aria-label="Main sections">
+      <button role="tab" aria-selected="true" id="tab-generate" aria-controls="view-generate" data-tab="generate" class="tab active">Generate</button>
+      <button role="tab" aria-selected="false" id="tab-decks" aria-controls="view-decks" data-tab="decks" class="tab">Decks</button>
+      <button role="tab" aria-selected="false" id="tab-study" aria-controls="view-study" data-tab="study" class="tab">Study</button>
+      <button role="tab" aria-selected="false" id="tab-settings" aria-controls="view-settings" data-tab="settings" class="tab">Settings</button>
     </nav>
+    <a class="skip-link" href="#main-content">Skip to content</a>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <!-- GENERATE --------------------------------------------------------->
-    <section id="view-generate" class="view active">
+    <section id="view-generate" role="tabpanel" aria-labelledby="tab-generate" class="view active">
       <div class="card-panel">
         <h2><span class="step">1</span> Upload your slides</h2>
         <p class="hint">Digital PDF or PPTX you own. Scanned notes and image-only slides are out of scope.</p>
@@ -74,7 +75,7 @@
     </section>
 
     <!-- DECKS ------------------------------------------------------------>
-    <section id="view-decks" class="view">
+    <section id="view-decks" role="tabpanel" aria-labelledby="tab-decks" class="view">
       <div class="card-panel">
         <div class="row space-between">
           <h2>Your decks</h2>
@@ -88,7 +89,7 @@
     </section>
 
     <!-- STUDY ------------------------------------------------------------>
-    <section id="view-study" class="view">
+    <section id="view-study" role="tabpanel" aria-labelledby="tab-study" class="view">
       <div class="card-panel">
         <h2>Study</h2>
         <div class="row">
@@ -102,11 +103,11 @@
           <span id="studyProgress"></span>
           <span id="studyStats"></span>
         </div>
-        <div id="flashcard" class="flashcard">
+        <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flashcard — press Enter or Space to reveal the answer">
           <div class="fc-inner">
             <div class="fc-face fc-front">
               <span class="fc-label" id="fcKind"></span>
-              <p id="fcQuestion"></p>
+              <p id="fcQuestion" aria-live="polite"></p>
               <small class="fc-hint">Click to reveal answer</small>
             </div>
             <div class="fc-face fc-back">
@@ -116,16 +117,16 @@
           </div>
         </div>
         <div class="grade-row hidden" id="gradeRow">
-          <button data-grade="again" class="grade again">Again <small>10 min</small></button>
-          <button data-grade="hard" class="grade hard">Hard</button>
-          <button data-grade="good" class="grade good">Good</button>
-          <button data-grade="easy" class="grade easy">Easy</button>
+          <button data-grade="again" class="grade again">Again <small>10 min <kbd>1</kbd></small></button>
+          <button data-grade="hard" class="grade hard">Hard <kbd>2</kbd></button>
+          <button data-grade="good" class="grade good">Good <kbd>3</kbd></button>
+          <button data-grade="easy" class="grade easy">Easy <kbd>4</kbd></button>
         </div>
       </div>
     </section>
 
     <!-- SETTINGS --------------------------------------------------------->
-    <section id="view-settings" class="view">
+    <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" class="view">
       <div class="card-panel">
         <h2>LLM settings</h2>
         <p class="hint">Only compatible OpenAI-style endpoints. Leave the key empty to use the rule-based approach only.</p>

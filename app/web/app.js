@@ -41,14 +41,30 @@ function setStatus(el, msg, kind = "") {
 /* ------------------------------------------------------------------ tabs */
 function initTabs() {
   $$("#tabs .tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      $$("#tabs .tab").forEach((b) => b.classList.toggle("active", b === btn));
-      $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${btn.dataset.tab}`));
-      if (btn.dataset.tab === "decks") loadDecks();
-      if (btn.dataset.tab === "study") loadStudyDeckOptions();
-      if (btn.dataset.tab === "settings") loadSettings();
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", (e) => {
+      const tabs = $$("#tabs .tab");
+      const idx = tabs.indexOf(btn);
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+        next.focus();
+        activateTab(next);
+      }
     });
   });
+}
+
+function activateTab(btn) {
+  $$("#tabs .tab").forEach((b) => {
+    const active = b === btn;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-selected", String(active));
+  });
+  $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${btn.dataset.tab}`));
+  if (btn.dataset.tab === "decks") loadDecks();
+  if (btn.dataset.tab === "study") loadStudyDeckOptions();
+  if (btn.dataset.tab === "settings") loadSettings();
 }
 
 /* -------------------------------------------------------------- generate */
@@ -352,6 +368,19 @@ async function loadStudyDeckOptions(selectId = null) {
 function initStudy() {
   $("#startStudy").addEventListener("click", startStudy);
   $("#flashcard").addEventListener("click", revealCard);
+  $("#flashcard").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      revealCard();
+    }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (!state.revealed || !state.current) return;
+    const active = document.activeElement;
+    if (active && active.tagName === "INPUT") return;
+    const map = { 1: "again", 2: "hard", 3: "good", 4: "easy" };
+    if (map[e.key]) gradeCard(map[e.key]);
+  });
   $$("#gradeRow .grade").forEach((btn) =>
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
