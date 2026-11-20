@@ -80,7 +80,10 @@ spot-check table — matching the evaluation criteria in the project scope.
 uv run pytest
 ```
 
-## Privacy
+## Privacy & security
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the data flow, trust boundaries
+and threat-model notes.
 
 - Uploads, extracted text, decks and study history stay in `data/` on this machine.
 - No accounts, no sync, no telemetry.
