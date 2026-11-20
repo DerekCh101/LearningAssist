@@ -16,6 +16,7 @@ from app.ingestion.extract import ExtractionError, extract, with_quality
 from app.nlp.approaches import APPROACHES, run_approach
 from app.nlp.generator import LLMClient, LLMError
 from app.nlp.verify import embeddings_available
+from app.settings_store import apply_overrides, load_overrides, save_overrides
 from app.storage import export as deck_export
 from app.storage import files
 from app.storage.db import Database
@@ -25,6 +26,9 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 
 app = FastAPI(title="LearningAssist", version="0.1.0")
 db = Database(settings.db_path)
+
+# User overrides (endpoint/model/key etc.) take precedence over env defaults.
+apply_overrides(settings, load_overrides(settings.data_dir))
 
 
 # ---------------------------------------------------------------------------
@@ -100,6 +104,16 @@ def update_settings(body: SettingsUpdate) -> dict[str, Any]:
         settings.llm_model = body.llm_model.strip()
     if body.llm_api_key is not None:
         settings.llm_api_key = body.llm_api_key.strip()
+
+    overrides = load_overrides(settings.data_dir)
+    overrides.update(
+        {
+            "llm_base_url": settings.llm_base_url,
+            "llm_model": settings.llm_model,
+            "llm_api_key": settings.llm_api_key,
+        }
+    )
+    save_overrides(settings.data_dir, overrides)
     return get_settings()
 
 

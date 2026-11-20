@@ -13,3 +13,4 @@ data/samples/
 .pytest_cache/
 *.egg-info/
 data/llm_cache/
+data/settings.json
