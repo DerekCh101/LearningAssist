@@ -54,6 +54,9 @@ class Settings:
     enable_ocr: bool = _env_bool("LA_ENABLE_OCR", False)
     min_words_per_page: int = int(os.environ.get("LA_MIN_WORDS_PER_PAGE", "3"))
 
+    # --- LLM cache ----------------------------------------------------------
+    llm_cache_enabled: bool = _env_bool("LA_LLM_CACHE", True)
+
     # --- Runtime paths ------------------------------------------------------
     data_dir: Path = DATA_DIR
     upload_dir: Path = field(default_factory=lambda: DATA_DIR / "uploads")

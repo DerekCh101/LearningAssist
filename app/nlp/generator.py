@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 
 from app.config import settings
+from app.nlp.cache import ResponseCache
 from app.nlp.prompts import RETRY_SUFFIX, SYSTEM_PROMPT, USER_TEMPLATE
 
 
@@ -79,12 +80,15 @@ class LLMClient:
         api_key: str | None = None,
         temperature: float | None = None,
         timeout: float | None = None,
+        cache: ResponseCache | None = None,
     ):
         self.base_url = (base_url or settings.llm_base_url).rstrip("/")
         self.model = model or settings.llm_model
         self.api_key = api_key if api_key is not None else settings.llm_api_key
         self.temperature = settings.llm_temperature if temperature is None else temperature
         self.timeout = settings.llm_timeout if timeout is None else timeout
+        self.cache = cache if cache is not None else ResponseCache()
+        self.cache_hits = 0
 
     @property
     def available(self) -> bool:
@@ -96,7 +100,24 @@ class LLMClient:
             headers["Authorization"] = f"Bearer {self.api_key}"
         return headers
 
+    def _cache_key(self, messages: list[dict[str, str]], json_mode: bool) -> str:
+        return ResponseCache.make_key(
+            {
+                "base_url": self.base_url,
+                "model": self.model,
+                "temperature": self.temperature,
+                "json_mode": json_mode,
+                "messages": messages,
+            }
+        )
+
     def _chat(self, messages: list[dict[str, str]], json_mode: bool = True) -> str:
+        key = self._cache_key(messages, json_mode)
+        cached = self.cache.get(key)
+        if cached is not None:
+            self.cache_hits += 1
+            return cached
+
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
@@ -125,9 +146,11 @@ class LLMClient:
             raise LLMError(f"LLM request failed: {exc}") from exc
         data = resp.json()
         try:
-            return data["choices"][0]["message"]["content"] or ""
+            content = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:
             raise LLMError(f"Unexpected LLM response shape: {data}") from exc
+        self.cache.put(key, content, meta={"model": self.model})
+        return content
 
     def generate_cards(self, text: str, page_no: int, max_cards: int = 3) -> list[LLMCard]:
         if not self.available:

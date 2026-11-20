@@ -176,6 +176,8 @@ def run_llm_approach(
     for seg in useful:
         by_page.setdefault(seg.page_no, []).append(seg)
 
+    cache_hits_before = llm.cache_hits
+
     cards: list[GeneratedCard] = []
     page_numbers = sorted(by_page)
     for i, page_no in enumerate(page_numbers, start=1):
@@ -202,6 +204,9 @@ def run_llm_approach(
             progress(f"page {page_no}", i, len(page_numbers))
 
     report.notes.append("Answers verified against their source page; unsupported cards rejected.")
+    hits = llm.cache_hits - cache_hits_before
+    if hits:
+        report.notes.append(f"{hits} LLM response(s) served from cache.")
     return _finalise(cards, page_texts, verify=True, report=report), report
 
 

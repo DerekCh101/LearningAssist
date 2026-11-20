@@ -12,3 +12,4 @@ data/evaluation_report.*
 data/samples/
 .pytest_cache/
 *.egg-info/
+data/llm_cache/
