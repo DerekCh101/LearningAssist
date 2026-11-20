@@ -39,19 +39,23 @@ _IRRELEVANT = re.compile(
     r"^\s*\d{1,3}\s*$|©|copyright|all rights reserved|保留所有权利)"
 )
 _KIND_HINT = re.compile(r"(?i)^(definition|formula|equation|example|theorem|lemma|note|summary)")
+_CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
 def _features(text: str) -> dict[str, float]:
     words = text.split()
     n = max(len(words), 1)
+    cjk = len(_CJK.findall(text))
+    # CJK has no spaces: treat every 4 characters as roughly one word unit.
+    units = max(len(words), cjk / 4.0, 1.0)
     return {
         "has_definition": float(bool(_DEFINITION.search(text))),
         "has_formula": float(bool(_FORMULA.search(text))),
         "has_example": float(bool(_EXAMPLE.search(text))),
         "irrelevant_marker": float(bool(_IRRELEVANT.search(text))),
         "kind_hint": float(bool(_KIND_HINT.match(text.strip()))),
-        "word_ratio": min(len(words) / 40.0, 1.0),
-        "too_short": float(len(words) < 4),
+        "word_ratio": min(units / 40.0, 1.0),
+        "too_short": float(units < 4),
         "symbol_ratio": sum(1 for w in words if not w.isalpha()) / n,
     }
 

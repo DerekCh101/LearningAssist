@@ -20,7 +20,8 @@ _DEF_PATTERNS = [
 ]
 _FORMULA_LINE = re.compile(r"[=≈≤≥∑∏∫∂∇√]|\\[a-zA-Z]+|\^")
 _EXAMPLE_PREFIX = re.compile(r"(?i)^(?:for example|e\.g\.|such as|for instance|example\s*\d*[.:]?|例如|比如|例子)\s*[:\-]?\s*")
-_TERM_CLEAN = re.compile(r"^(?:definition|the|a|an)\s+", re.I)
+_CJK = re.compile(r"[\u4e00-\u9fff]")
+_TERM_CLEAN = re.compile(r"^(?:definition|the|a|an|定义|定义：|是指)\s*", re.I)
 _FORMULA_LABEL = re.compile(
     r"(?i)^(?:formula|equation|损失函数|公式|方程)\s*[:\-：]?\s*(.*)$"
 )
@@ -43,15 +44,25 @@ def _shorten(text: str, limit: int = 240) -> str:
     return cut.rstrip(",;:") + "…"
 
 
+def _is_substantial(text: str, min_units: int = 2) -> bool:
+    """True when `text` has at least `min_units` words, or enough CJK characters.
+
+    CJK text has no spaces, so word counting is meaningless for it.
+    """
+    if len(text.split()) >= min_units:
+        return True
+    return len(_CJK.findall(text)) >= 4 * min_units
+
+
 def _definition_card(segment: Segment) -> RuleCard | None:
     text = segment.text
     for pattern in _DEF_PATTERNS:
         match = pattern.search(text)
         if not match:
             continue
-        term = _TERM_CLEAN.sub("", match.group("term").strip()).strip(" :-")
+        term = _TERM_CLEAN.sub("", match.group("term").strip()).strip(" :-：")
         definition = _LEADING_ARTICLE.sub("", match.group("def").strip())
-        if len(term) < 2 or len(definition.split()) < 2:
+        if len(term) < 2 or not _is_substantial(definition):
             continue
         if len(term.split()) > 10:
             continue
@@ -61,9 +72,9 @@ def _definition_card(segment: Segment) -> RuleCard | None:
             kind="definition",
             source_text=text,
         )
-    if text.lower().startswith(("definition", "define")):
-        body = re.sub(r"(?i)^(definition|define)\s*[:\-]?\s*", "", text).strip()
-        if len(body.split()) >= 3:
+    if text.lower().startswith(("definition", "define")) or text.startswith(("定义", "定义：")):
+        body = re.sub(r"(?i)^(definition|define|定义)\s*[:\-：]?\s*", "", text).strip()
+        if _is_substantial(body, 3):
             return RuleCard(
                 question="Define: " + _shorten(body.split(":")[0] if ":" in body else body, 80),
                 answer=_shorten(body),
