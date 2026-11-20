@@ -298,6 +298,15 @@ class Database:
             cur = conn.execute("DELETE FROM cards WHERE deck_id=?", (deck_id,))
             return cur.rowcount
 
+    def page_card_counts(self, deck_id: str) -> dict[int, int]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT page_no, COUNT(*) AS n FROM cards
+                   WHERE deck_id=? AND status='accepted' GROUP BY page_no""",
+                (deck_id,),
+            ).fetchall()
+        return {int(r["page_no"]): int(r["n"]) for r in rows}
+
     def deck_stats(self, deck_id: str) -> dict[str, Any]:
         with self.connect() as conn:
             total = conn.execute(

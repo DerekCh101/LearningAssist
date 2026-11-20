@@ -106,6 +106,26 @@ async function reloadCards() {
   const data = await api(`/api/decks/${state.deckId}`);
   state.cards = data.cards;
   renderCards(data.cards);
+  renderPageSummary(data.pages);
+}
+
+function renderPageSummary(pages) {
+  const el = $("#pageSummary");
+  if (!pages || !pages.length) {
+    el.innerHTML = "";
+    return;
+  }
+  const uncovered = pages.filter((p) => p.quality === "good" && p.cards === 0).length;
+  const skipped = pages.filter((p) => p.quality !== "good").length;
+  const chips = pages
+    .map(
+      (p) =>
+        `<span class="pchip ${p.quality}" title="${esc(p.preview.slice(0, 200))}">p${p.page_no} · ${p.cards} card${p.cards === 1 ? "" : "s"}</span>`
+    )
+    .join("");
+  el.innerHTML = `
+    <div class="page-summary-line">${pages.length} pages · ${skipped} skipped (no/scant text) · ${uncovered} good pages with no cards</div>
+    <div class="pchips">${chips}</div>`;
 }
 
 async function uploadDeck() {
@@ -340,6 +360,7 @@ async function deckAction(deckId, action) {
     $("#extractResult").classList.add("hidden");
     $("#genReport").classList.add("hidden");
     renderCards(data.cards);
+    renderPageSummary(data.pages);
     $("#cardReview").classList.remove("hidden");
     return;
   }

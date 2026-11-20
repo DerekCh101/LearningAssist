@@ -264,9 +264,20 @@ def get_deck(deck_id: str, status: str | None = None, page: int | None = None) -
     cards = db.list_cards(deck_id, status)
     if page is not None:
         cards = [c for c in cards if c["page_no"] == page]
+    counts = db.page_card_counts(deck_id)
+    pages = [
+        {
+            "page_no": p["page_no"],
+            "quality": p["quality"],
+            "chars": len(p["text"]),
+            "preview": p["text"][:200],
+            "cards": counts.get(p["page_no"], 0),
+        }
+        for p in db.list_pages(deck_id)
+    ]
     return {
         "deck": deck,
-        "pages": db.list_pages(deck_id),
+        "pages": pages,
         "cards": cards,
         "stats": db.deck_stats(deck_id),
     }

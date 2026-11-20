@@ -165,6 +165,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [contenteditabl
 .chip.danger:hover { color: var(--bad); border-color: var(--bad); }
 .sim { font-variant-numeric: tabular-nums; }
 
+.page-summary { margin: 0.3rem 0 0.2rem; }
+.page-summary-line { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.4rem; }
+.pchips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.pchip { font-size: 0.7rem; padding: 0.15rem 0.45rem; border-radius: 6px; border: 1px solid var(--line); color: var(--muted); }
+.pchip.good { border-color: rgba(52, 211, 153, 0.4); color: var(--good); }
+.pchip.sparse { border-color: rgba(251, 191, 36, 0.4); color: var(--warn); }
+.pchip.empty { border-color: rgba(248, 113, 113, 0.4); color: var(--bad); }
+
 /* report */
 .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.6rem; }
 .report-item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 0.7rem 0.8rem; }
