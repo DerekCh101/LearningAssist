@@ -47,3 +47,28 @@ def test_import_rejects_bad_csv(client):
         files={"file": ("cards.csv", b"foo,bar\n1,2\n", "text/csv")},
     )
     assert resp.status_code == 422
+
+
+def test_regenerate_replaces_by_default(client, sample_pdf):
+    with open(sample_pdf, "rb") as fh:
+        deck_id = client.post(
+            "/api/decks", files={"file": ("slides.pdf", fh, "application/pdf")}
+        ).json()["deck"]["id"]
+    first = client.post(f"/api/decks/{deck_id}/generate", json={"approach": "approach1"}).json()
+    second = client.post(f"/api/decks/{deck_id}/generate", json={"approach": "approach1"}).json()
+    assert second["replaced"] == len(first["cards"])
+    assert len(second["cards"]) == len(first["cards"])
+
+
+def test_regenerate_can_append(client, sample_pdf):
+    with open(sample_pdf, "rb") as fh:
+        deck_id = client.post(
+            "/api/decks", files={"file": ("slides.pdf", fh, "application/pdf")}
+        ).json()["deck"]["id"]
+    first = client.post(f"/api/decks/{deck_id}/generate", json={"approach": "approach1"}).json()
+    second = client.post(
+        f"/api/decks/{deck_id}/generate",
+        json={"approach": "approach1", "replace_existing": False},
+    ).json()
+    assert second["replaced"] == 0
+    assert len(second["cards"]) == 2 * len(first["cards"])

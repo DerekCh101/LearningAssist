@@ -37,6 +37,7 @@ apply_overrides(settings, load_overrides(settings.data_dir))
 class GenerateRequest(BaseModel):
     approach: str = Field(default="approach3")
     cards_per_page: int = Field(default=3, ge=1, le=8)
+    replace_existing: bool = True
 
 
 class CardUpdate(BaseModel):
@@ -213,6 +214,12 @@ def generate_cards(deck_id: str, body: GenerateRequest) -> dict[str, Any]:
     except LLMError as exc:
         raise HTTPException(502, str(exc)) from exc
 
+    # Regeneration replaces the previous card set by default, so repeated clicks
+    # don't pile up duplicates. Study history for old cards is removed with them.
+    replaced = 0
+    if body.replace_existing:
+        replaced = db.delete_all_cards(deck_id)
+
     for generated in cards:
         db.add_card(
             {
@@ -232,6 +239,7 @@ def generate_cards(deck_id: str, body: GenerateRequest) -> dict[str, Any]:
     stored = db.list_cards(deck_id)
     return {
         "cards": stored,
+        "replaced": replaced,
         "report": {**report.to_dict(), "duration_s": round(time.time() - started, 2)},
         "stats": db.deck_stats(deck_id),
     }

@@ -156,6 +156,14 @@ function renderPages(pages) {
 async function generateCards() {
   if (!state.deckId) return;
   const status = $("#generateStatus");
+  const hasCards = state.cards && state.cards.length > 0;
+  let replace = true;
+  if (hasCards) {
+    replace = confirm(
+      "This deck already has cards. Replacing them removes existing cards and their study history.\n\n" +
+        "OK = replace, Cancel = add new cards alongside the existing ones."
+    );
+  }
   $("#generateBtn").disabled = true;
   setStatus(status, "Generating flashcards… this can take a while with the LLM.");
   try {
@@ -165,6 +173,7 @@ async function generateCards() {
       body: JSON.stringify({
         approach: $("#approach").value,
         cards_per_page: Number($("#cardsPerPage").value),
+        replace_existing: replace,
       }),
     });
     state.cards = data.cards;
@@ -175,6 +184,7 @@ async function generateCards() {
     const ok = data.report.accepted;
     const bad = data.report.rejected;
     setStatus(status, `Generated ${ok} supported card(s)${bad ? `, rejected ${bad} as unsupported` : ""}.`, "ok");
+    reloadCards();
   } catch (err) {
     setStatus(status, err.message, "error");
   } finally {

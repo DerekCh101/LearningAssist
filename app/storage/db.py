@@ -293,6 +293,11 @@ class Database:
             )
             return cur.rowcount
 
+    def delete_all_cards(self, deck_id: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute("DELETE FROM cards WHERE deck_id=?", (deck_id,))
+            return cur.rowcount
+
     def deck_stats(self, deck_id: str) -> dict[str, Any]:
         with self.connect() as conn:
             total = conn.execute(
