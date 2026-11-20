@@ -254,18 +254,43 @@ class Database:
                 (card_id, grade, time.time()),
             )
 
-    def due_cards(self, deck_id: str, now: float | None = None) -> list[dict[str, Any]]:
+    def due_cards(self, deck_id: str, now: float | None = None,
+                  new_limit: int | None = None) -> list[dict[str, Any]]:
         now = time.time() if now is None else now
         with self.connect() as conn:
             rows = conn.execute(
                 """SELECT c.*, COALESCE(r.due_at, 0) AS due_at,
-                          COALESCE(r.repetitions, 0) AS repetitions
+                          COALESCE(r.repetitions, 0) AS repetitions,
+                          COALESCE(r.lapses, 0) AS lapses
                    FROM cards c LEFT JOIN reviews r ON r.card_id = c.id
                    WHERE c.deck_id=? AND c.status='accepted' AND COALESCE(r.due_at, 0) <= ?
                    ORDER BY due_at, c.page_no""",
                 (deck_id, now),
             ).fetchall()
-        return [self._card_row(dict(r)) for r in rows]
+            cards = [self._card_row(dict(r)) for r in rows]
+
+            if new_limit is not None:
+                # New cards (never reviewed) are capped per session; reviewed ones pass.
+                new_cards = [c for c in cards if c["repetitions"] == 0]
+                seen = [c for c in cards if c["repetitions"] > 0]
+                cards = seen + new_cards[:new_limit]
+                cards.sort(key=lambda c: (c["due_at"], c["page_no"]))
+            return cards
+
+    def bulk_update_status(self, deck_id: str, from_status: str, to_status: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute(
+                "UPDATE cards SET status=? WHERE deck_id=? AND status=?",
+                (to_status, deck_id, from_status),
+            )
+            return cur.rowcount
+
+    def bulk_delete(self, deck_id: str, status: str) -> int:
+        with self.connect() as conn:
+            cur = conn.execute(
+                "DELETE FROM cards WHERE deck_id=? AND status=?", (deck_id, status)
+            )
+            return cur.rowcount
 
     def deck_stats(self, deck_id: str) -> dict[str, Any]:
         with self.connect() as conn:
@@ -282,4 +307,9 @@ class Database:
                    WHERE c.deck_id=? AND c.status='accepted' AND COALESCE(r.due_at,0) <= ?""",
                 (deck_id, time.time()),
             ).fetchone()[0]
-        return {"cards": total, "reviewed": reviewed, "due": due}
+            leeches = conn.execute(
+                """SELECT COUNT(*) FROM reviews r JOIN cards c ON c.id=r.card_id
+                   WHERE c.deck_id=? AND r.lapses >= 4""",
+                (deck_id,),
+            ).fetchone()[0]
+        return {"cards": total, "reviewed": reviewed, "due": due, "leeches": leeches}

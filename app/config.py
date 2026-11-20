@@ -38,6 +38,7 @@ class Settings:
     cards_per_page: int = int(os.environ.get("LA_CARDS_PER_PAGE", "3"))
     max_segment_chars: int = int(os.environ.get("LA_MAX_SEGMENT_CHARS", "1200"))
     min_segment_chars: int = int(os.environ.get("LA_MIN_SEGMENT_CHARS", "12"))
+    daily_new_card_limit: int = int(os.environ.get("LA_DAILY_NEW", "40"))
 
     # Rule-based generation toggles
     classify_slides: bool = _env_bool("LA_CLASSIFY_SLIDES", True)

@@ -50,6 +50,10 @@ class ReviewRequest(BaseModel):
     grade: str = Field(pattern="^(again|hard|good|easy)$")
 
 
+class BulkRequest(BaseModel):
+    action: str = Field(pattern="^(accept|delete_unverified)$")
+
+
 class SettingsUpdate(BaseModel):
     llm_base_url: str | None = None
     llm_model: str | None = None
@@ -231,14 +235,17 @@ def list_decks() -> list[dict[str, Any]]:
 
 
 @app.get("/api/decks/{deck_id}")
-def get_deck(deck_id: str) -> dict[str, Any]:
+def get_deck(deck_id: str, status: str | None = None, page: int | None = None) -> dict[str, Any]:
     deck = db.get_deck(deck_id)
     if not deck:
         raise HTTPException(404, "Deck not found.")
+    cards = db.list_cards(deck_id, status)
+    if page is not None:
+        cards = [c for c in cards if c["page_no"] == page]
     return {
         "deck": deck,
         "pages": db.list_pages(deck_id),
-        "cards": db.list_cards(deck_id),
+        "cards": cards,
         "stats": db.deck_stats(deck_id),
     }
 
@@ -365,7 +372,21 @@ def explain_card(card_id: str) -> dict[str, Any]:
 def study_queue(deck_id: str) -> dict[str, Any]:
     if not db.get_deck(deck_id):
         raise HTTPException(404, "Deck not found.")
-    return {"cards": db.due_cards(deck_id), "stats": db.deck_stats(deck_id)}
+    cards = db.due_cards(deck_id, new_limit=settings.daily_new_card_limit)
+    return {"cards": cards, "stats": db.deck_stats(deck_id)}
+
+
+@app.post("/api/decks/{deck_id}/cards/bulk")
+def bulk_cards(deck_id: str, body: BulkRequest) -> dict[str, Any]:
+    if not db.get_deck(deck_id):
+        raise HTTPException(404, "Deck not found.")
+    if body.action == "accept":
+        n = db.bulk_update_status(deck_id, "unverified", "accepted")
+    elif body.action == "delete_unverified":
+        n = db.bulk_delete(deck_id, "unverified")
+    else:  # pragma: no cover - validated by schema
+        raise HTTPException(400, "Unknown action.")
+    return {"affected": n, "stats": db.deck_stats(deck_id)}
 
 
 @app.post("/api/cards/{card_id}/review")

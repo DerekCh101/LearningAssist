@@ -60,7 +60,14 @@
       </div>
 
       <div id="cardReview" class="card-panel hidden">
-        <h2>Review cards</h2>
+        <div class="row space-between">
+          <h2>Review cards</h2>
+          <div class="row">
+            <label class="inline-import">Page <input id="pageFilter" type="number" min="1" placeholder="all" /></label>
+            <button id="acceptAll" class="ghost">Accept all unverified</button>
+            <button id="deleteUnverified" class="ghost">Delete unverified</button>
+          </div>
+        </div>
         <p class="hint">Cards are grounded in their source page. Edit, delete, or accept unverified cards.</p>
         <div id="cardList" class="card-list"></div>
       </div>

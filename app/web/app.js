@@ -55,6 +55,41 @@ function initTabs() {
 function initGenerate() {
   $("#uploadBtn").addEventListener("click", uploadDeck);
   $("#generateBtn").addEventListener("click", generateCards);
+  $("#acceptAll").addEventListener("click", () => bulkAction("accept"));
+  $("#deleteUnverified").addEventListener("click", () => bulkAction("delete_unverified"));
+  $("#pageFilter").addEventListener("input", applyCardFilters);
+}
+
+async function bulkAction(action) {
+  if (!state.deckId) return;
+  try {
+    const data = await api(`/api/decks/${state.deckId}/cards/bulk`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    await reloadCards();
+    if (action === "delete_unverified" && data.affected === 0) {
+      alert("No unverified cards to delete.");
+    }
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function applyCardFilters() {
+  const page = Number($("#pageFilter").value || 0);
+  $$(".flash-item", $("#cardList")).forEach((item) => {
+    const show = !page || Number(item.dataset.page) === page;
+    item.classList.toggle("hidden", !show);
+  });
+}
+
+async function reloadCards() {
+  if (!state.deckId) return;
+  const data = await api(`/api/decks/${state.deckId}`);
+  state.cards = data.cards;
+  renderCards(data.cards);
 }
 
 async function uploadDeck() {
@@ -166,7 +201,7 @@ function renderCards(cards) {
 function cardHtml(card) {
   const sim = (card.similarity ?? 0).toFixed(2);
   return `
-    <div class="flash-item ${card.status === "unverified" ? "unverified" : ""}" data-id="${card.id}">
+    <div class="flash-item ${card.status === "unverified" ? "unverified" : ""}" data-id="${card.id}" data-page="${card.page_no}">
       <div class="flash-top">
         <span>Page ${card.page_no} · ${esc(card.kind)}${card.status === "unverified" ? " · UNVERIFIED" : ""}</span>
         <span class="sim">support ${sim}</span>
