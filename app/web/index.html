@@ -71,7 +71,10 @@
       <div class="card-panel">
         <div class="row space-between">
           <h2>Your decks</h2>
-          <button id="refreshDecks" class="ghost">Refresh</button>
+          <div class="row">
+            <label class="inline-import">Import CSV <input id="importCsv" type="file" accept=".csv" /></label>
+            <button id="refreshDecks" class="ghost">Refresh</button>
+          </div>
         </div>
         <div id="deckList" class="deck-grid"></div>
       </div>

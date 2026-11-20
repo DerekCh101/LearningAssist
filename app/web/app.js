@@ -244,6 +244,8 @@ async function loadDecks() {
         <div class="deck-actions">
           <button class="chip" data-act="study">Study</button>
           <button class="chip" data-act="open">View cards</button>
+          <button class="chip" data-act="export-csv">Export CSV</button>
+          <button class="chip" data-act="export-anki">Export Anki</button>
           <button class="chip" data-act="rename">Rename</button>
           <button class="chip danger" data-act="delete">Delete</button>
         </div>
@@ -259,6 +261,11 @@ async function loadDecks() {
 }
 
 async function deckAction(deckId, action) {
+  if (action === "export-csv" || action === "export-anki") {
+    const suffix = action === "export-csv" ? "export.csv" : "export.anki.txt";
+    window.location.href = `/api/decks/${deckId}/${suffix}`;
+    return;
+  }
   if (action === "study") {
     $$("#tabs .tab").find((b) => b.dataset.tab === "study").click();
     await loadStudyDeckOptions(deckId);
@@ -430,3 +437,18 @@ initGenerate();
 initStudy();
 initSettings();
 $("#refreshDecks").addEventListener("click", loadDecks);
+$("#importCsv").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    const data = await api("/api/decks/import", { method: "POST", body: form });
+    await loadDecks();
+    alert(`Imported ${data.imported} card(s) into "${data.deck.name}".`);
+  } catch (err) {
+    alert(err.message);
+  } finally {
+    e.target.value = "";
+  }
+});

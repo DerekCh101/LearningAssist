@@ -97,6 +97,8 @@ label { display: block; flex: 1; font-size: 0.8rem; color: var(--muted); margin-
 
 .row { display: flex; gap: 1rem; flex-wrap: wrap; }
 .row.space-between { justify-content: space-between; align-items: center; }
+.inline-import { max-width: 190px; margin-top: 0; }
+.inline-import input[type="file"] { padding: 0.4rem; font-size: 0.75rem; }
 
 button { font-family: inherit; }
 button.primary {

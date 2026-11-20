@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -16,6 +16,7 @@ from app.ingestion.extract import ExtractionError, extract, with_quality
 from app.nlp.approaches import APPROACHES, run_approach
 from app.nlp.generator import LLMClient, LLMError
 from app.nlp.verify import embeddings_available
+from app.storage import export as deck_export
 from app.storage import files
 from app.storage.db import Database
 from app.study import scheduler
@@ -251,12 +252,71 @@ def rename_deck(deck_id: str, body: DeckRename) -> dict[str, Any]:
     return db.get_deck(deck_id) or {}
 
 
+@app.get("/api/decks/{deck_id}/export.csv")
+def export_deck_csv(deck_id: str) -> Response:
+    deck = db.get_deck(deck_id)
+    if not deck:
+        raise HTTPException(404, "Deck not found.")
+    content = deck_export.to_csv(db.list_cards(deck_id))
+    filename = files.sanitize_filename(deck["name"] or "deck") + ".csv"
+    return Response(
+        content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/decks/{deck_id}/export.anki.txt")
+def export_deck_anki(deck_id: str) -> PlainTextResponse:
+    deck = db.get_deck(deck_id)
+    if not deck:
+        raise HTTPException(404, "Deck not found.")
+    content = deck_export.to_anki_tsv(db.list_cards(deck_id), deck["name"])
+    filename = files.sanitize_filename(deck["name"] or "deck") + ".anki.txt"
+    return PlainTextResponse(
+        content,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 @app.delete("/api/decks/{deck_id}")
 def delete_deck(deck_id: str) -> dict[str, Any]:
     if not db.delete_deck(deck_id):
         raise HTTPException(404, "Deck not found.")
     files.remove_deck_files(deck_id)
     return {"deleted": True}
+
+
+@app.post("/api/decks/import")
+async def import_deck_csv(
+    file: UploadFile = File(...),
+    name: str | None = Form(default=None),
+) -> dict[str, Any]:
+    filename = file.filename or "import.csv"
+    if not filename.lower().endswith(".csv"):
+        raise HTTPException(400, "Import expects a .csv file.")
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(400, "CSV must be UTF-8 encoded.") from None
+    try:
+        cards = deck_export.parse_csv(text)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    deck_id = files.new_deck_id()
+    deck_name = (name or Path(filename).stem).strip() or "Imported deck"
+    db.create_deck(
+        deck_id, deck_name, files.sanitize_filename(filename), ".csv", "import",
+        meta={"imported": True, "rows": len(cards)},
+    )
+    page_numbers = sorted({c["page_no"] for c in cards})
+    for page_no in page_numbers:
+        db.add_page(deck_id, page_no, "", "sparse", {"imported": True})
+    for card in cards:
+        db.add_card({"id": files.new_card_id(), "deck_id": deck_id, **card})
+    return {"deck": db.get_deck(deck_id), "imported": len(cards)}
 
 
 # ---------------------------------------------------------------------------
