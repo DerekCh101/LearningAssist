@@ -16,4 +16,11 @@ from app.nlp import approaches, verify, classifier, rulebased  # noqa: F401
 print("imports ok")
 PY
 
+echo "== ui smoke =="
+if [ -d node_modules/jsdom ]; then
+  node tests/ui/smoke.mjs
+else
+  echo "skipped (run: npm install)"
+fi
+
 echo "== all checks passed =="

@@ -14,3 +14,4 @@ data/samples/
 *.egg-info/
 data/llm_cache/
 data/settings.json
+node_modules/

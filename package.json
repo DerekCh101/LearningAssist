@@ -1,0 +1,20 @@
+{
+  "name": "learningassist",
+  "version": "1.0.0",
+  "description": "Turn **your own lecture slides** (digital PDF / PPTX) into **page-grounded Q&A flashcards** for active recall — a free, locally runnable alternative to paid monthly study-tool subscriptions.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "jsdom": "^31.0.1"
+  }
+}

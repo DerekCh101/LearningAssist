@@ -1,0 +1,147 @@
+// Headless UI smoke test: loads the real index.html + app.js in jsdom with a
+// mocked fetch and checks that tabs, card rendering and study flip work.
+// Run with: node tests/ui/smoke.mjs
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { JSDOM } from "jsdom";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const web = join(here, "..", "..", "app", "web");
+
+const html = readFileSync(join(web, "index.html"), "utf8");
+const appJs = readFileSync(join(web, "app.js"), "utf8");
+
+const DECKS = [
+  {
+    id: "d1",
+    name: "Demo deck",
+    source_name: "slides.pdf",
+    approach: "approach1",
+    card_count: 2,
+    unverified_count: 0,
+    page_count: 2,
+    stats: { cards: 2, reviewed: 0, due: 2, leeches: 0 },
+  },
+];
+
+const CARDS = [
+  {
+    id: "c1",
+    deck_id: "d1",
+    page_no: 1,
+    question: "What is a classifier?",
+    answer: "A model that assigns labels.",
+    kind: "definition",
+    status: "accepted",
+    source_text: "A classifier assigns inputs to discrete labels.",
+    similarity: 0.9,
+    meta: {},
+  },
+];
+
+function respond(path) {
+  if (path === "/api/decks") return DECKS;
+  if (path === "/api/health")
+    return { status: "ok", llm_configured: true, llm_model: "m", embeddings_available: false };
+  if (path === "/api/settings")
+    return {
+      llm_base_url: "u",
+      llm_model: "m",
+      llm_api_key_set: false,
+      llm_api_key_hint: "",
+      cards_per_page: 3,
+      tfidf_min_similarity: 0.18,
+      embed_min_similarity: 0.45,
+      enable_embeddings: true,
+      embeddings_available: false,
+      enable_ocr: false,
+    };
+  if (path === "/api/decks/d1") return { deck: DECKS[0], pages: [], cards: CARDS, stats: DECKS[0].stats };
+  if (path === "/api/decks/d1/study") return { cards: CARDS, stats: DECKS[0].stats };
+  if (path.endsWith("/review"))
+    return { state: { repetitions: 1 }, stats: { cards: 2, reviewed: 1, due: 1, leeches: 0 } };
+  return {};
+}
+
+const dom = new JSDOM(html, { runScripts: "outside-only", url: "http://localhost/" });
+const { window } = dom;
+
+window.fetch = async (path, opts = {}) => {
+  const body = respond(String(path).replace("http://localhost", ""));
+  return {
+    ok: true,
+    status: 200,
+    statusText: "OK",
+    headers: { get: () => null },
+    async json() {
+      return body;
+    },
+    async text() {
+      return JSON.stringify(body);
+    },
+  };
+};
+window.alert = () => {};
+window.confirm = () => true;
+
+let failures = 0;
+function check(name, cond) {
+  if (cond) {
+    console.log(`ok   ${name}`);
+  } else {
+    failures += 1;
+    console.error(`FAIL ${name}`);
+  }
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+window.eval(appJs);
+
+// Tabs
+const decksTab = window.document.querySelector('[data-tab="decks"]');
+decksTab.click();
+await tick();
+await tick();
+check("decks tab activates", decksTab.classList.contains("active"));
+check(
+  "deck view visible",
+  window.document.getElementById("view-decks").classList.contains("active")
+);
+check(
+  "deck rendered",
+  window.document.getElementById("deckList").textContent.includes("Demo deck")
+);
+
+// Study flow
+const studyTab = window.document.querySelector('[data-tab="study"]');
+studyTab.click();
+await tick();
+await tick();
+window.document.getElementById("startStudy").click();
+await tick();
+await tick();
+const fc = window.document.getElementById("flashcard");
+check("study area shown", !window.document.getElementById("studyArea").classList.contains("hidden"));
+check("question shown", window.document.getElementById("fcQuestion").textContent.includes("classifier"));
+check("answer hidden before reveal", !fc.classList.contains("flipped"));
+fc.click();
+check("answer revealed on click", fc.classList.contains("flipped"));
+check(
+  "grade buttons shown",
+  !window.document.getElementById("gradeRow").classList.contains("hidden")
+);
+window.document.querySelector('[data-grade="good"]').click();
+await tick();
+await tick();
+check(
+  "session ends after last card",
+  window.document.getElementById("fcQuestion").textContent.includes("complete")
+);
+
+if (failures) {
+  console.error(`\n${failures} UI check(s) failed`);
+  process.exit(1);
+}
+console.log("\nall UI checks passed");
