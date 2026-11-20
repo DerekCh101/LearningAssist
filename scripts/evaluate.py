@@ -31,7 +31,8 @@ def coverage(cards, page_numbers) -> float:
     return len(covered & set(page_numbers)) / len(page_numbers)
 
 
-def evaluate(source: Path, approaches: list[str], cards_per_page: int) -> dict:
+def evaluate(source: Path, approaches: list[str], cards_per_page: int,
+             gold: Path | None = None) -> dict:
     pages = extract(source)
     assessed = with_quality(pages)
     usable = [p for p, q in assessed if q != "empty"]
@@ -67,21 +68,76 @@ def evaluate(source: Path, approaches: list[str], cards_per_page: int) -> dict:
             "page_coverage": round(coverage(cards, useful_pages), 3),
             "spot_check": rows,
         }
+        if gold:
+            results[approach]["gold"] = match_gold(cards, gold)
     return results
+
+
+def match_gold(cards, gold: list[dict]) -> dict:
+    """Measure how many gold items are covered by at least one generated card.
+
+    A card matches a gold item when it is on the same page and its question+answer
+    contains every `must_include` phrase (case-insensitive).
+    """
+    matched = 0
+    details = []
+    for item in gold:
+        phrases = [p.lower() for p in item.get("must_include", [])]
+        page = item.get("page")
+        hit = None
+        for card in cards:
+            if page is not None and card.page_no != page:
+                continue
+            blob = f"{card.question} {card.answer}".lower()
+            if all(phrase in blob for phrase in phrases):
+                hit = card
+                break
+        matched += int(hit is not None)
+        details.append(
+            {
+                "gold": item.get("note", str(item)),
+                "matched": hit is not None,
+                "card": None if hit is None else hit.question,
+            }
+        )
+    recall = matched / len(gold) if gold else 0.0
+    return {"gold_recall": round(recall, 3), "items": details}
 
 
 def to_markdown(results: dict) -> str:
     lines = ["# Evaluation report", ""]
-    lines.append("| Approach | Cards | Grounded precision | Page coverage |")
-    lines.append("|---|---|---|---|")
+    has_gold = any("gold" in r for r in results.values())
+    if has_gold:
+        lines.append("| Approach | Cards | Grounded precision | Page coverage | Gold recall |")
+        lines.append("|---|---|---|---|---|")
+    else:
+        lines.append("| Approach | Cards | Grounded precision | Page coverage |")
+        lines.append("|---|---|---|---|")
     for name, r in results.items():
         label = r["report"]["label"]
-        lines.append(f"| {label} | {r['cards']} | {r['grounded_precision']:.0%} | {r['page_coverage']:.0%} |")
+        if has_gold:
+            gold = r.get("gold", {}).get("gold_recall", 0.0)
+            lines.append(
+                f"| {label} | {r['cards']} | {r['grounded_precision']:.0%} | "
+                f"{r['page_coverage']:.0%} | {gold:.0%} |"
+            )
+        else:
+            lines.append(f"| {label} | {r['cards']} | {r['grounded_precision']:.0%} | {r['page_coverage']:.0%} |")
     lines.append("")
     for name, r in results.items():
         lines.append(f"## {r['report']['label']}")
         for note in r["report"]["notes"]:
             lines.append(f"- {note}")
+        if r.get("gold"):
+            lines.append("")
+            lines.append("### Gold-set coverage")
+            lines.append("| Expected content | Matched | Generated card |")
+            lines.append("|---|---|---|")
+            for item in r["gold"]["items"]:
+                card = (item["card"] or "").replace("|", "\\|")[:70]
+                lines.append(
+                    f"| {item['gold']} | {'✓' if item['matched'] else '✗'} | {card} |"
+                )
         lines.append("")
         lines.append("| Page | Kind | Question | Answer | Support | OK |")
         lines.append("|---|---|---|---|---|---|")
@@ -101,6 +157,8 @@ def main() -> None:
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--approaches", nargs="*", default=["approach1", "approach2", "approach3"])
     parser.add_argument("--cards-per-page", type=int, default=3)
+    parser.add_argument("--gold", type=Path, default=None,
+                        help="Optional JSON gold set for recall measurement")
     parser.add_argument("--out", type=Path, default=Path("data/evaluation_report.md"))
     args = parser.parse_args()
 
@@ -108,7 +166,11 @@ def main() -> None:
         if approach not in APPROACHES:
             parser.error(f"Unknown approach: {approach}")
 
-    results = evaluate(args.source, args.approaches, args.cards_per_page)
+    gold = None
+    if args.gold:
+        gold = json.loads(args.gold.read_text(encoding="utf-8"))
+
+    results = evaluate(args.source, args.approaches, args.cards_per_page, gold)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(to_markdown(results), encoding="utf-8")
     (args.out.with_suffix(".json")).write_text(json.dumps(results, indent=2), encoding="utf-8")

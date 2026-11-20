@@ -1,0 +1,26 @@
+[
+  {
+    "page": 1,
+    "kind": "definition",
+    "must_include": ["machine learning", "learn"],
+    "note": "Definition of machine learning on slide 1"
+  },
+  {
+    "page": 1,
+    "kind": "example",
+    "must_include": ["spam"],
+    "note": "Spam-filtering example on slide 1"
+  },
+  {
+    "page": 2,
+    "kind": "definition",
+    "must_include": ["supervised learning", "label"],
+    "note": "Definition of supervised learning on slide 2"
+  },
+  {
+    "page": 2,
+    "kind": "example",
+    "must_include": ["house price"],
+    "note": "House-price example on slide 2"
+  }
+]
