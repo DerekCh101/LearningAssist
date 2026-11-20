@@ -1,0 +1,108 @@
+# LearningAssist
+
+Turn **your own lecture slides** (digital PDF / PPTX) into **page-grounded Q&A
+flashcards** for active recall — a free, locally runnable alternative to paid
+monthly study-tool subscriptions.
+
+Every card cites the slide page it came from, and unsupported answers are
+rejected rather than invented.
+
+## Quick start
+
+```bash
+# One-time: install uv (fast Python package manager)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+uv sync --dev          # install dependencies
+uv run uvicorn app.main:app --reload
+# open http://127.0.0.1:8000
+```
+
+Generate a demo deck to try it out:
+
+```bash
+uv run python scripts/make_sample.py   # writes data/samples/ml_intro.pdf/.pptx
+```
+
+## Configuration
+
+Settings come from environment variables (a local `.env` works):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `LA_LLM_BASE_URL` | `http://127.0.0.1:11434/v1` | OpenAI-compatible endpoint |
+| `LA_LLM_MODEL` | `local-model` | Model name |
+| `LA_LLM_API_KEY` (or `DEEPSEEK_API_KEY`) | – | API key; leave empty to use Approach 1 only |
+| `LA_TFIDF_MIN` | `0.18` | TF-IDF verification gate |
+| `LA_EMBED_MIN` | `0.45` | Embedding verification gate |
+| `LA_ENABLE_EMBEDDINGS` | `true` | Use sentence-embeddings when installed |
+| `LA_ENABLE_OCR` | `false` | OCR fallback (out of primary scope) |
+
+For a fully offline setup point `LA_LLM_BASE_URL` at a local Ollama server
+(`http://localhost:11434/v1`) and use a local model name.
+
+Optional embedding-based verification:
+
+```bash
+uv sync --extra embeddings
+```
+
+## The three approaches (from the project scope)
+
+| | Method | Hallucination resistance | Coverage | Labeled data |
+|---|---|---|---|---|
+| **Approach 1** | Rule-based extraction → QA pairs | High (spans copied) | Lower | None |
+| **Approach 2** | Extraction → LLM → verify & reject | Medium | Medium | None |
+| **Approach 3** | Extraction → classifier → LLM → TF-IDF + embedding verification | High | High | Some |
+
+Approach 3 is the default. The classifier uses a trained model from
+`data/classifier.pkl` when available, otherwise heuristics.
+
+Train it from the seed labels:
+
+```bash
+uv run python scripts/train_classifier.py
+```
+
+## Evaluation
+
+```bash
+uv run python scripts/evaluate.py --source data/samples/ml_intro.pdf
+```
+
+Writes `data/evaluation_report.md` with card counts, **grounded precision**
+(share of cards passing support checks), **page coverage**, and a manual
+spot-check table — matching the evaluation criteria in the project scope.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+## Privacy
+
+- Uploads, extracted text, decks and study history stay in `data/` on this machine.
+- No accounts, no sync, no telemetry.
+- The only outbound traffic is the optional LLM call. Use a local model to keep
+  everything on-device.
+
+## Out of scope
+
+Scanned handwritten notes, image-only slides without OCR, cross-language
+generation/verification, and copyrighted textbooks not owned by the student.
+
+## Layout
+
+```
+app/
+  main.py             FastAPI routes + static UI
+  config.py           settings
+  ingestion/          PDF/PPTX extraction + segmentation
+  nlp/                classifier, prompts, LLM client, rule-based, verification
+  storage/            SQLite + local files
+  study/              SM-2-lite spaced repetition
+  web/                HTML/CSS/JS frontend
+scripts/              sample generator, evaluation, classifier training
+tests/                pipeline, scheduler and API tests
+```

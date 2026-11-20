@@ -1,0 +1,43 @@
+{"text": "Definition: A classifier is a model that assigns inputs to discrete labels.", "label": "definition"}
+{"text": "A perceptron is a linear binary classifier that uses a step activation function.", "label": "definition"}
+{"text": "Supervised learning refers to learning a mapping from inputs to outputs from labelled examples.", "label": "definition"}
+{"text": "Gradient descent means iteratively updating parameters in the direction of steepest descent.", "label": "definition"}
+{"text": "Overfitting is defined as fitting noise in the training data rather than the underlying pattern.", "label": "definition"}
+{"text": "A loss function denotes a measure of how far predictions are from targets.", "label": "definition"}
+{"text": "Regularisation is a technique that penalises model complexity to improve generalisation.", "label": "definition"}
+{"text": "Precision is defined as true positives divided by predicted positives.", "label": "definition"}
+{"text": "Backpropagation is an algorithm that computes gradients using the chain rule.", "label": "definition"}
+{"text": "An epoch is one full pass over the training dataset.", "label": "definition"}
+{"text": "Hypothesis class refers to the set of models the learning algorithm can represent.", "label": "definition"}
+{"text": "Cross-validation is a resampling method that estimates generalisation error.", "label": "definition"}
+{"text": "A decision tree splits feature space using axis-aligned thresholds.", "label": "definition"}
+{"text": "Embedding is a dense vector representation of an item learned from data.", "label": "definition"}
+{"text": "Reinforcement learning refers to learning from reward signals through interaction.", "label": "definition"}
+{"text": "Formula: y = f(x)", "label": "formula"}
+{"text": "Loss: L = (1/n) sum_i (y_i - f(x_i))^2", "label": "formula"}
+{"text": "w_{t+1} = w_t - eta * grad L(w_t)", "label": "formula"}
+{"text": "Sigmoid: sigma(z) = 1 / (1 + exp(-z))", "label": "formula"}
+{"text": "Precision = TP / (TP + FP)", "label": "formula"}
+{"text": "Recall = TP / (TP + FN)", "label": "formula"}
+{"text": "Cross-entropy: H(y, p) = -sum y_i log p_i", "label": "formula"}
+{"text": "p(y | x) = softmax(W x + b)", "label": "formula"}
+{"text": "MSE = (1/n) Σ (yi - ŷi)^2", "label": "formula"}
+{"text": "a^(l+1) = σ(W^(l) a^(l) + b^(l))", "label": "formula"}
+{"text": "Example: Email spam filtering labels messages as spam or not spam.", "label": "example"}
+{"text": "For example, image classification labels photographs by object category.", "label": "example"}
+{"text": "e.g. Predicting house prices from labelled historical sales data.", "label": "example"}
+{"text": "Consider a dataset of handwritten digits, each labelled 0-9.", "label": "example"}
+{"text": "Such as clustering customers by purchase behaviour.", "label": "example"}
+{"text": "Example: A bank uses a decision tree to approve or reject a loan application.", "label": "example"}
+{"text": "For instance, a chatbot is trained on dialogue transcripts.", "label": "example"}
+{"text": "Example: Reinforcement learning selects actions in a grid world.", "label": "example"}
+{"text": "Thank you", "label": "irrelevant"}
+{"text": "Questions?", "label": "irrelevant"}
+{"text": "References", "label": "irrelevant"}
+{"text": "Agenda", "label": "irrelevant"}
+{"text": "Outline for today's lecture", "label": "irrelevant"}
+{"text": "© 2024 University. All rights reserved.", "label": "irrelevant"}
+{"text": "3", "label": "irrelevant"}
+{"text": "Machine Learning — Lecture 1", "label": "irrelevant"}
+{"text": "See you next week!", "label": "irrelevant"}
+{"text": "Group discussion in tutorial", "label": "irrelevant"}

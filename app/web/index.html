@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LearningAssist — AI flashcards from your slides</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◎</span>
+      <div>
+        <h1>LearningAssist</h1>
+        <p class="tagline">Page-grounded flashcards from your own lecture slides</p>
+      </div>
+    </div>
+    <nav id="tabs" class="tabs">
+      <button data-tab="generate" class="tab active">Generate</button>
+      <button data-tab="decks" class="tab">Decks</button>
+      <button data-tab="study" class="tab">Study</button>
+      <button data-tab="settings" class="tab">Settings</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- GENERATE --------------------------------------------------------->
+    <section id="view-generate" class="view active">
+      <div class="card-panel">
+        <h2><span class="step">1</span> Upload your slides</h2>
+        <p class="hint">Digital PDF or PPTX you own. Scanned notes and image-only slides are out of scope.</p>
+        <input id="file" type="file" accept=".pdf,.pptx,.ppt" />
+        <div class="row">
+          <label>Deck name <input id="deckName" type="text" placeholder="e.g. Week 3 notes" /></label>
+          <label>Cards per page
+            <select id="cardsPerPage"><option>1</option><option>2</option><option selected>3</option><option>4</option></select>
+          </label>
+          <label>Approach
+            <select id="approach">
+              <option value="approach3" selected>Approach 3 — classifier + LLM + verification</option>
+              <option value="approach2">Approach 2 — LLM + rejection</option>
+              <option value="approach1">Approach 1 — rule-based (no LLM)</option>
+            </select>
+          </label>
+        </div>
+        <button id="uploadBtn" class="primary">Upload &amp; extract</button>
+        <p id="uploadStatus" class="status"></p>
+      </div>
+
+      <div id="extractResult" class="card-panel hidden">
+        <h2><span class="step">2</span> Extracted pages</h2>
+        <div id="pageList" class="page-list"></div>
+        <button id="generateBtn" class="primary">Generate flashcards</button>
+        <p id="generateStatus" class="status"></p>
+      </div>
+
+      <div id="genReport" class="card-panel hidden">
+        <h2>Generation report</h2>
+        <div id="reportBody"></div>
+      </div>
+
+      <div id="cardReview" class="card-panel hidden">
+        <h2>Review cards</h2>
+        <p class="hint">Cards are grounded in their source page. Edit, delete, or accept unverified cards.</p>
+        <div id="cardList" class="card-list"></div>
+      </div>
+    </section>
+
+    <!-- DECKS ------------------------------------------------------------>
+    <section id="view-decks" class="view">
+      <div class="card-panel">
+        <div class="row space-between">
+          <h2>Your decks</h2>
+          <button id="refreshDecks" class="ghost">Refresh</button>
+        </div>
+        <div id="deckList" class="deck-grid"></div>
+      </div>
+    </section>
+
+    <!-- STUDY ------------------------------------------------------------>
+    <section id="view-study" class="view">
+      <div class="card-panel">
+        <h2>Study</h2>
+        <div class="row">
+          <label>Deck <select id="studyDeck"></select></label>
+          <button id="startStudy" class="primary">Start study session</button>
+        </div>
+        <p id="studyStatus" class="status"></p>
+      </div>
+      <div id="studyArea" class="card-panel hidden">
+        <div class="study-meta">
+          <span id="studyProgress"></span>
+          <span id="studyStats"></span>
+        </div>
+        <div id="flashcard" class="flashcard">
+          <div class="fc-inner">
+            <div class="fc-face fc-front">
+              <span class="fc-label" id="fcKind"></span>
+              <p id="fcQuestion"></p>
+              <small class="fc-hint">Click to reveal answer</small>
+            </div>
+            <div class="fc-face fc-back">
+              <p id="fcAnswer"></p>
+              <div id="fcSource" class="fc-source"></div>
+            </div>
+          </div>
+        </div>
+        <div class="grade-row hidden" id="gradeRow">
+          <button data-grade="again" class="grade again">Again <small>10 min</small></button>
+          <button data-grade="hard" class="grade hard">Hard</button>
+          <button data-grade="good" class="grade good">Good</button>
+          <button data-grade="easy" class="grade easy">Easy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SETTINGS --------------------------------------------------------->
+    <section id="view-settings" class="view">
+      <div class="card-panel">
+        <h2>LLM settings</h2>
+        <p class="hint">Only compatible OpenAI-style endpoints. Leave the key empty to use the rule-based approach only.</p>
+        <label>Base URL <input id="setUrl" type="text" placeholder="https://llm.example.edu/v1" /></label>
+        <label>Model <input id="setModel" type="text" placeholder="model-name" /></label>
+        <label>API key <input id="setKey" type="password" placeholder="stored locally only" /></label>
+        <button id="saveSettings" class="primary">Save settings</button>
+        <p id="settingsStatus" class="status"></p>
+      </div>
+      <div class="card-panel">
+        <h2>System status</h2>
+        <div id="sysStatus"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

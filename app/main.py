@@ -1,0 +1,354 @@
+"""FastAPI application: local, privacy-respecting flashcard generator."""
+from __future__ import annotations
+
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from app.config import settings
+from app.ingestion.extract import ExtractionError, extract, with_quality
+from app.nlp.approaches import APPROACHES, run_approach
+from app.nlp.generator import LLMClient, LLMError
+from app.nlp.verify import embeddings_available
+from app.storage import files
+from app.storage.db import Database
+from app.study import scheduler
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+app = FastAPI(title="LearningAssist", version="0.1.0")
+db = Database(settings.db_path)
+
+
+# ---------------------------------------------------------------------------
+# Schemas
+# ---------------------------------------------------------------------------
+class GenerateRequest(BaseModel):
+    approach: str = Field(default="approach3")
+    cards_per_page: int = Field(default=3, ge=1, le=8)
+
+
+class CardUpdate(BaseModel):
+    question: str | None = None
+    answer: str | None = None
+    kind: str | None = None
+    status: str | None = None
+
+
+class DeckRename(BaseModel):
+    name: str
+
+
+class ReviewRequest(BaseModel):
+    grade: str = Field(pattern="^(again|hard|good|easy)$")
+
+
+class SettingsUpdate(BaseModel):
+    llm_base_url: str | None = None
+    llm_model: str | None = None
+    llm_api_key: str | None = None
+
+
+# ---------------------------------------------------------------------------
+# Meta / settings
+# ---------------------------------------------------------------------------
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    llm = LLMClient()
+    return {
+        "status": "ok",
+        "llm_configured": bool(llm.api_key),
+        "llm_model": llm.model,
+        "embeddings_available": embeddings_available(),
+        "approaches": list(APPROACHES),
+    }
+
+
+@app.get("/api/settings")
+def get_settings() -> dict[str, Any]:
+    key = settings.llm_api_key
+    return {
+        "llm_base_url": settings.llm_base_url,
+        "llm_model": settings.llm_model,
+        "llm_api_key_set": bool(key),
+        "llm_api_key_hint": (key[:4] + "…" + key[-2:]) if len(key) > 6 else "",
+        "cards_per_page": settings.cards_per_page,
+        "tfidf_min_similarity": settings.tfidf_min_similarity,
+        "embed_min_similarity": settings.embed_min_similarity,
+        "enable_embeddings": settings.enable_embeddings,
+        "embeddings_available": embeddings_available(),
+        "enable_ocr": settings.enable_ocr,
+    }
+
+
+@app.put("/api/settings")
+def update_settings(body: SettingsUpdate) -> dict[str, Any]:
+    if body.llm_base_url is not None:
+        settings.llm_base_url = body.llm_base_url.strip()
+    if body.llm_model is not None:
+        settings.llm_model = body.llm_model.strip()
+    if body.llm_api_key is not None:
+        settings.llm_api_key = body.llm_api_key.strip()
+    return get_settings()
+
+
+# ---------------------------------------------------------------------------
+# Upload + generate
+# ---------------------------------------------------------------------------
+@app.post("/api/decks")
+async def create_deck(
+    file: UploadFile = File(...),
+    name: str | None = Form(default=None),
+    approach: str = Form(default="approach3"),
+    cards_per_page: int = Form(default=3),
+) -> dict[str, Any]:
+    if approach not in APPROACHES:
+        raise HTTPException(400, f"Unknown approach '{approach}'.")
+
+    filename = file.filename or "upload"
+    ext = Path(filename).suffix.lower()
+    if ext not in files.ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            400,
+            f"Unsupported file type '{ext or 'none'}'. In scope: PDF and PPTX (student-owned slides).",
+        )
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(400, "Uploaded file is empty.")
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(413, "File is larger than the configured upload limit.")
+
+    deck_id = files.new_deck_id()
+    stored = files.save_upload(deck_id, filename, data)
+
+    try:
+        pages = extract(stored)
+    except ExtractionError as exc:
+        files.remove_deck_files(deck_id)
+        raise HTTPException(422, str(exc)) from exc
+
+    assessed = with_quality(pages)
+    usable = [page for page, quality in assessed if quality != "empty"]
+    if not usable:
+        files.remove_deck_files(deck_id)
+        raise HTTPException(
+            422,
+            "No extractable text found. Image-only or scanned slides are out of scope "
+            "(enable OCR or upload a digital PDF/PPTX).",
+        )
+
+    deck_name = (name or Path(filename).stem).strip() or "Untitled deck"
+    db.create_deck(
+        deck_id,
+        deck_name,
+        files.sanitize_filename(filename),
+        ext,
+        approach,
+        meta={"original_filename": filename, "bytes": len(data)},
+    )
+    for page, quality in assessed:
+        db.add_page(deck_id, page.page_no, page.text, quality, page.meta)
+
+    return {
+        "deck": db.get_deck(deck_id),
+        "pages": [
+            {
+                "page_no": p.page_no,
+                "quality": quality,
+                "chars": len(p.text),
+                "preview": p.text[:280],
+                "meta": p.meta,
+            }
+            for p, quality in assessed
+        ],
+    }
+
+
+@app.post("/api/decks/{deck_id}/generate")
+def generate_cards(deck_id: str, body: GenerateRequest) -> dict[str, Any]:
+    deck = db.get_deck(deck_id)
+    if not deck:
+        raise HTTPException(404, "Deck not found.")
+
+    stored_pages = db.list_pages(deck_id)
+    from app.ingestion.extract import SlidePage
+
+    pages = [
+        SlidePage(p["page_no"], p["text"], p.get("meta", {}))
+        for p in stored_pages
+        if p["quality"] != "empty"
+    ]
+    if not pages:
+        raise HTTPException(422, "Deck has no pages with extractable text.")
+
+    started = time.time()
+    try:
+        cards, report = run_approach(pages, body.approach, body.cards_per_page)
+    except LLMError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+    for generated in cards:
+        db.add_card(
+            {
+                "id": files.new_card_id(),
+                "deck_id": deck_id,
+                "page_no": generated.page_no,
+                "question": generated.question,
+                "answer": generated.answer,
+                "kind": generated.kind,
+                "status": generated.status,
+                "source_text": generated.source_text,
+                "similarity": generated.similarity,
+                "meta": generated.meta,
+            }
+        )
+
+    stored = db.list_cards(deck_id)
+    return {
+        "cards": stored,
+        "report": {**report.to_dict(), "duration_s": round(time.time() - started, 2)},
+        "stats": db.deck_stats(deck_id),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Decks
+# ---------------------------------------------------------------------------
+@app.get("/api/decks")
+def list_decks() -> list[dict[str, Any]]:
+    decks = db.list_decks()
+    for deck in decks:
+        deck["stats"] = db.deck_stats(deck["id"])
+    return decks
+
+
+@app.get("/api/decks/{deck_id}")
+def get_deck(deck_id: str) -> dict[str, Any]:
+    deck = db.get_deck(deck_id)
+    if not deck:
+        raise HTTPException(404, "Deck not found.")
+    return {
+        "deck": deck,
+        "pages": db.list_pages(deck_id),
+        "cards": db.list_cards(deck_id),
+        "stats": db.deck_stats(deck_id),
+    }
+
+
+@app.patch("/api/decks/{deck_id}")
+def rename_deck(deck_id: str, body: DeckRename) -> dict[str, Any]:
+    if not body.name.strip():
+        raise HTTPException(400, "Name cannot be empty.")
+    if not db.rename_deck(deck_id, body.name.strip()):
+        raise HTTPException(404, "Deck not found.")
+    return db.get_deck(deck_id) or {}
+
+
+@app.delete("/api/decks/{deck_id}")
+def delete_deck(deck_id: str) -> dict[str, Any]:
+    if not db.delete_deck(deck_id):
+        raise HTTPException(404, "Deck not found.")
+    files.remove_deck_files(deck_id)
+    return {"deleted": True}
+
+
+# ---------------------------------------------------------------------------
+# Cards
+# ---------------------------------------------------------------------------
+@app.patch("/api/cards/{card_id}")
+def update_card(card_id: str, body: CardUpdate) -> dict[str, Any]:
+    card = db.get_card(card_id)
+    if not card:
+        raise HTTPException(404, "Card not found.")
+    fields = body.model_dump(exclude_none=True)
+    if "status" in fields and fields["status"] not in {"accepted", "unverified"}:
+        raise HTTPException(400, "Status must be 'accepted' or 'unverified'.")
+    if "kind" in fields and fields["kind"] not in {"definition", "formula", "example"}:
+        raise HTTPException(400, "Kind must be definition, formula or example.")
+    db.update_card(card_id, **fields)
+    return db.get_card(card_id) or {}
+
+
+@app.delete("/api/cards/{card_id}")
+def delete_card(card_id: str) -> dict[str, Any]:
+    if not db.delete_card(card_id):
+        raise HTTPException(404, "Card not found.")
+    return {"deleted": True}
+
+
+@app.post("/api/cards/{card_id}/explain")
+def explain_card(card_id: str) -> dict[str, Any]:
+    card = db.get_card(card_id)
+    if not card:
+        raise HTTPException(404, "Card not found.")
+    llm = LLMClient()
+    if not llm.available:
+        raise HTTPException(400, "No LLM configured for explanations.")
+    try:
+        text = llm.explain(card["question"], card["answer"], card["source_text"])
+    except LLMError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"explanation": text}
+
+
+# ---------------------------------------------------------------------------
+# Study
+# ---------------------------------------------------------------------------
+@app.get("/api/decks/{deck_id}/study")
+def study_queue(deck_id: str) -> dict[str, Any]:
+    if not db.get_deck(deck_id):
+        raise HTTPException(404, "Deck not found.")
+    return {"cards": db.due_cards(deck_id), "stats": db.deck_stats(deck_id)}
+
+
+@app.post("/api/cards/{card_id}/review")
+def review_card(card_id: str, body: ReviewRequest) -> dict[str, Any]:
+    card = db.get_card(card_id)
+    if not card:
+        raise HTTPException(404, "Card not found.")
+    state = db.get_review(card_id)
+    updated = scheduler.review(state, body.grade)  # type: ignore[arg-type]
+    db.upsert_review(card_id, updated)
+    db.log_review(card_id, body.grade)
+    return {"state": updated, "stats": db.deck_stats(card["deck_id"])}
+
+
+@app.get("/api/cards/{card_id}/review")
+def get_review(card_id: str) -> dict[str, Any]:
+    if not db.get_card(card_id):
+        raise HTTPException(404, "Card not found.")
+    return {"state": db.get_review(card_id) or scheduler.initial_state()}
+
+
+# ---------------------------------------------------------------------------
+# Static frontend
+# ---------------------------------------------------------------------------
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(WEB_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.exception_handler(ExtractionError)
+def extraction_error_handler(_, exc: ExtractionError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+if __name__ == "__main__":  # pragma: no cover
+    import uvicorn
+
+    uvicorn.run(
+        "app.main:app",
+        host=os.environ.get("LA_HOST", "127.0.0.1"),
+        port=int(os.environ.get("LA_PORT", "8000")),
+        reload=bool(os.environ.get("LA_RELOAD")),
+    )

@@ -1,0 +1,14 @@
+# local OpenCode config (may contain secrets/paths)
+opencode.json
+
+.venv/
+__pycache__/
+*.pyc
+.env
+data/uploads/
+data/learningassist.sqlite3
+data/classifier.pkl
+data/evaluation_report.*
+data/samples/
+.pytest_cache/
+*.egg-info/

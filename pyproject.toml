@@ -1,0 +1,27 @@
+[project]
+name = "learningassist"
+version = "0.1.0"
+description = "AI flashcard generator from lecture slides (page-grounded QA cards)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
+    "python-pptx>=1.0",
+    "pymupdf>=1.24",
+    "scikit-learn>=1.4",
+    "numpy>=1.26",
+    "httpx>=0.27",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "reportlab>=4.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false
