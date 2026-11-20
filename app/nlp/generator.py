@@ -50,14 +50,14 @@ def parse_json_payload(content: str) -> dict[str, Any]:
     raise ValueError("No JSON object found in response")
 
 
-def _coerce_cards(payload: Any) -> list[LLMCard]:
+def _coerce_cards_with_pages(payload: Any) -> list[tuple[int | None, LLMCard]]:
     if isinstance(payload, dict):
         raw = payload.get("cards", payload.get("flashcards", []))
     elif isinstance(payload, list):
         raw = payload
     else:
         raw = []
-    cards: list[LLMCard] = []
+    out: list[tuple[int | None, LLMCard]] = []
     for item in raw:
         if not isinstance(item, dict):
             continue
@@ -68,8 +68,19 @@ def _coerce_cards(payload: Any) -> list[LLMCard]:
         kind = str(item.get("kind") or item.get("type") or "definition").lower().strip()
         if kind not in {"definition", "formula", "example"}:
             kind = "definition"
-        cards.append(LLMCard(q, a, kind))
-    return cards
+        page = item.get("page")
+        page_no: int | None = None
+        try:
+            if page is not None:
+                page_no = int(page)
+        except (TypeError, ValueError):
+            page_no = None
+        out.append((page_no, LLMCard(q, a, kind)))
+    return out
+
+
+def _coerce_cards(payload: Any) -> list[LLMCard]:
+    return [card for _, card in _coerce_cards_with_pages(payload)]
 
 
 class LLMClient:
@@ -170,6 +181,48 @@ class LLMClient:
                 return _coerce_cards(parse_json_payload(content))
             except (ValueError, json.JSONDecodeError) as exc:
                 raise LLMError(f"Could not parse LLM JSON: {content[:200]}") from exc
+
+    def generate_cards_multi(
+        self, page_texts: dict[int, str], max_cards: int = 3
+    ) -> list[tuple[int, LLMCard]]:
+        """Generate cards for one page (simple path) or several pages (batched)."""
+        if not self.available:
+            raise LLMError("No LLM endpoint/model configured.")
+        if len(page_texts) == 1:
+            page_no, text = next(iter(page_texts.items()))
+            return [(page_no, card) for card in self.generate_cards(text, page_no, max_cards)]
+
+        from app.nlp.prompts import MULTI_SYSTEM_PROMPT, MULTI_USER_TEMPLATE
+
+        blocks = [
+            f"<PAGE {no}>\n{text[: settings.max_segment_chars * 2]}\n</PAGE {no}>"
+            for no, text in sorted(page_texts.items())
+        ]
+        user = MULTI_USER_TEMPLATE.format(max_cards=max_cards, pages="\n\n".join(blocks))
+        messages = [
+            {"role": "system", "content": MULTI_SYSTEM_PROMPT},
+            {"role": "user", "content": user},
+        ]
+        content = self._chat(messages)
+        try:
+            parsed = _coerce_cards_with_pages(parse_json_payload(content))
+        except (ValueError, json.JSONDecodeError):
+            retry = [*messages, {"role": "user", "content": RETRY_SUFFIX}]
+            content = self._chat(retry)
+            try:
+                parsed = _coerce_cards_with_pages(parse_json_payload(content))
+            except (ValueError, json.JSONDecodeError) as exc:
+                raise LLMError(f"Could not parse LLM JSON: {content[:200]}") from exc
+
+        valid_pages = set(page_texts)
+        out: list[tuple[int, LLMCard]] = []
+        for page_no, card in parsed:
+            if page_no in valid_pages:
+                out.append((page_no, card))
+            elif page_no is None and len(valid_pages) == 1:
+                out.append((next(iter(valid_pages)), card))
+            # cards citing an unknown page are dropped: they are not page-grounded
+        return out
 
     def explain(self, question: str, answer: str, source_text: str) -> str:
         messages = [

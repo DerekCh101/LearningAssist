@@ -31,3 +31,16 @@ RETRY_SUFFIX = """
 
 Your previous output could not be parsed as JSON. Return ONLY the JSON object,
 with no markdown fences and no commentary."""
+
+MULTI_SYSTEM_PROMPT = SYSTEM_PROMPT.replace(
+    '{"cards": [{"question": "...", "answer": "...", "kind": "definition|formula|example"}]}',
+    '{"cards": [{"page": 1, "question": "...", "answer": "...", '
+    '"kind": "definition|formula|example"}]}',
+) + "\nEach card MUST include the `page` number of the source text it came from."
+
+MULTI_USER_TEMPLATE = """You are given the source text of several pages, each preceded by
+a PAGE marker. Create at most {max_cards} flashcards PER PAGE, only from that page's text.
+
+{pages}
+
+Cross-page questions are NOT allowed. Return the JSON object described in the system prompt."""

@@ -8,20 +8,19 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture()
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("LA_DATA_DIR", str(tmp_path))
-    # import after env is set so Settings picks up the temp dir
-    import importlib
+    # Point the shared settings object at a temp dir (do NOT reload modules:
+    # other modules hold references to the same `settings` instance).
+    from app.config import settings
 
-    import app.config
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(settings, "upload_dir", tmp_path / "uploads")
+    monkeypatch.setattr(settings, "db_path", tmp_path / "test.sqlite3")
+    settings.ensure_dirs()
 
-    importlib.reload(app.config)
-    import app.storage.db as db_module
-    import app.storage.files as files_module
     import app.main as main_module
+    import app.storage.db as db_module
 
-    importlib.reload(db_module)
-    importlib.reload(files_module)
-    importlib.reload(main_module)
+    monkeypatch.setattr(main_module, "db", db_module.Database(settings.db_path))
     return TestClient(main_module.app)
 
 

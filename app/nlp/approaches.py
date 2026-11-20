@@ -180,28 +180,35 @@ def run_llm_approach(
 
     cards: list[GeneratedCard] = []
     page_numbers = sorted(by_page)
-    for i, page_no in enumerate(page_numbers, start=1):
-        page_segs = by_page[page_no]
-        # one LLM call per page: combine that page's useful segments
-        source_text = "\n".join(s.text for s in page_segs)[: settings.max_segment_chars * 2]
+    batch_size = max(1, settings.llm_batch_pages)
+    batches = [
+        page_numbers[i : i + batch_size] for i in range(0, len(page_numbers), batch_size)
+    ]
+    for i, batch in enumerate(batches, start=1):
+        source_texts: dict[int, str] = {}
+        for page_no in batch:
+            source_texts[page_no] = "\n".join(s.text for s in by_page[page_no])[
+                : settings.max_segment_chars * 2
+            ]
         try:
             report.llm_calls += 1
-            llm_cards = llm.generate_cards(source_text, page_no, max_cards=cards_per_page)
+            llm_cards = llm.generate_cards_multi(source_texts, max_cards=cards_per_page)
         except LLMError as exc:
-            report.notes.append(f"Page {page_no}: LLM error: {exc}")
+            report.notes.append(f"Pages {batch}: LLM error: {exc}")
             continue
-        for lc in llm_cards:
+        for page_no, lc in llm_cards:
             cards.append(
                 GeneratedCard(
                     page_no=page_no,
                     question=lc.question,
                     answer=lc.answer,
                     kind=lc.kind,
-                    source_text=source_text,
+                    source_text=source_texts[page_no],
                 )
             )
         if progress:
-            progress(f"page {page_no}", i, len(page_numbers))
+            label = f"page {batch[0]}" if len(batch) == 1 else f"pages {batch[0]}–{batch[-1]}"
+            progress(label, i, len(batches))
 
     report.notes.append("Answers verified against their source page; unsupported cards rejected.")
     hits = llm.cache_hits - cache_hits_before

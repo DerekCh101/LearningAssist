@@ -56,6 +56,7 @@ class Settings:
 
     # --- LLM cache ----------------------------------------------------------
     llm_cache_enabled: bool = _env_bool("LA_LLM_CACHE", True)
+    llm_batch_pages: int = int(os.environ.get("LA_LLM_BATCH_PAGES", "1"))
 
     # --- Runtime paths ------------------------------------------------------
     data_dir: Path = DATA_DIR
