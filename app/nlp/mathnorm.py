@@ -60,12 +60,25 @@ def clean_span(text: str) -> str:
     return normalise_math(strip_bullets(strip_running_lines(text))).strip()
 
 
+_DERIVATION_RESIDUE = re.compile(r"(?i)\bis\s+to\b")
+
+
 def is_junk_answer(answer: str) -> bool:
-    """True when an answer is empty or only leftover derivation scaffolding."""
+    """True when an answer is empty, leftover scaffolding, or a clipped sentence.
+
+    A short factual answer ("It mitigates overfitting.") must survive; only
+    fragments such as "i=1 is to", "L := 1 ; i=1" or punctuation-only leftovers
+    should be rejected.
+    """
     stripped = clean_span(answer)
     if len(stripped) < 3:
         return True
     if _EMPTY_DERIVATION.match(stripped):
+        return True
+    # Derivation fragments: "... is to ...", "i=1 where xi in R^M and".
+    if _DERIVATION_RESIDUE.search(stripped):
+        return True
+    if re.search(r"\bwhere\b.*\band\s*$", stripped) and len(stripped) < 80:
         return True
     # An answer that is mostly separators carries no content.
     alnum = sum(ch.isalnum() for ch in stripped)

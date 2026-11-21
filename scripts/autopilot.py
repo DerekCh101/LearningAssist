@@ -26,7 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.ingestion.extract import extract, with_quality  # noqa: E402
 from app.nlp.approaches import run_approach  # noqa: E402
-from app.nlp.verify import verify_answer  # noqa: E402
+from app.nlp.verify import is_meta_question, verify_answer  # noqa: E402
 
 # Patterns that indicate a mangled or metadata-contaminated card.
 FOOTER = re.compile(
@@ -34,12 +34,19 @@ FOOTER = re.compile(
 )
 MATH_JUNK = re.compile(
     r"\bL\s*:=\s*1\s*;|"
+    r"\b[Ll]\s*=\s*1\s*;|"
+    r"\b[iIjJ]\s*=\s*1\s*;|"
     r"(?<=\d)\s*!\s*(?=i\s*=)|"
     r"#\s*M\s*;|"
     r"ω\s*→\s*R|"
     r"∥\s*[A-Za-zω]+\s*∥\s*2\s*;\s*2"
 )
 ANSWER_LEAK = re.compile(r"^(▶|•|\s*[-*]\s)")
+
+
+def _fragment(answer: str) -> bool:
+    """An answer that starts in the middle of a sentence is not a usable card."""
+    return bool(re.match(r"\s*[a-z][a-z0-9_]*\s*(?:=|∈|→|≤|≥|;)", answer or ""))
 
 
 def card_issues(card, page_text: str) -> list[str]:
@@ -49,11 +56,18 @@ def card_issues(card, page_text: str) -> list[str]:
         issues.append("footer")
     if MATH_JUNK.search(card.answer):
         issues.append("mangled_math")
+    if _fragment(card.answer):
+        issues.append("fragment")
     if ANSWER_LEAK.search(card.answer):
         issues.append("bullet_leak")
     result = verify_answer(card.answer, card.source_text or page_text, use_embeddings=False)
     if not result.accepted and not _short_fact(answer=card.answer, source=card.source_text or page_text):
-        issues.append("ungrounded")
+        # A card that argues with the slide is a different fault from a card
+        # whose facts are not on the page; report them separately.
+        if is_meta_question(card.answer):
+            issues.append("meta_question")
+        else:
+            issues.append("ungrounded")
     return issues
 
 

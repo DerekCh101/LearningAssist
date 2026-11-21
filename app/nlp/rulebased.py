@@ -139,13 +139,19 @@ def _example_card(segment: Segment) -> RuleCard | None:
 
 
 def generate_from_segment(segment: Segment) -> list[RuleCard]:
-    """Return 0..2 rule cards for a segment, preferring definition > formula > example."""
+    """Return 0..2 rule cards for a segment, preferring definition > formula > example.
+
+    A rule can match a fragment of a longer sentence (e.g. a formula split across
+    lines, leaving "i=1 is to"). Copies that are not readable on their own are
+    dropped rather than shown as cards.
+    """
     cards: list[RuleCard] = []
     for builder in (_definition_card, _formula_card, _example_card):
         card = builder(segment)
         if card:
+            if is_junk_answer(card.answer):
+                continue
             cards.append(card)
-            break
     return cards
 
 

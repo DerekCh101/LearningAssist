@@ -25,7 +25,8 @@ USER_TEMPLATE = """SOURCE TEXT (page {page_no}):
 {text}
 \"\"\"
 
-Create at most {max_cards} flashcards. Remember: only use the source text above."""
+Create at most {max_cards} flashcards. Remember: only use the source text above.
+Keep each answer grammatical and self-contained: never start with "with", "where", "and", "then" or a stray symbol, and never quote the author, course code or slide number."""
 
 RETRY_SUFFIX = """
 

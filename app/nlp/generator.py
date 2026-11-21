@@ -50,6 +50,25 @@ def parse_json_payload(content: str) -> dict[str, Any]:
     raise ValueError("No JSON object found in response")
 
 
+_FRAGMENT_START = re.compile(r"^\s*(?:[a-z][A-Za-z0-9_]*\s*(?:=|:=|∈|→|≤|≥|,)|with\b|where\b|and\b|then\b|of\b)")
+
+
+def _clip_leading_clause(answer: str) -> str:
+    """If an answer starts mid-sentence, begin at the first complete clause.
+
+    The source often reads "We typically use the case of k = 1, with σ(x) := ...";
+    copied from the middle this becomes "k = 1, with σ(x) := ...", which is not a
+    usable answer. Trimming to the first clause keeps only self-contained text.
+    """
+    if not answer or not _FRAGMENT_START.match(answer):
+        return answer
+    head = answer.split(", with ")[0].strip()
+    if head != answer and (len(head) >= 8 or re.search(r"[A-Za-z]\s*=\s*\d", head)):
+        return head
+    head = re.split(r"[;.]\s", answer, maxsplit=1)[0].strip()
+    return head if len(head) >= 8 else answer
+
+
 def _coerce_cards_with_pages(payload: Any) -> list[tuple[int | None, LLMCard]]:
     if isinstance(payload, dict):
         raw = payload.get("cards", payload.get("flashcards", []))
@@ -68,6 +87,8 @@ def _coerce_cards_with_pages(payload: Any) -> list[tuple[int | None, LLMCard]]:
         kind = str(item.get("kind") or item.get("type") or "definition").lower().strip()
         if kind not in {"definition", "formula", "example"}:
             kind = "definition"
+        if kind != "formula":
+            a = _clip_leading_clause(a)
         page = item.get("page")
         page_no: int | None = None
         try:
