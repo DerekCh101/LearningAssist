@@ -104,6 +104,64 @@ def extract_pdf(path: Path) -> list[SlidePage]:
 # ---------------------------------------------------------------------------
 # PPTX
 # ---------------------------------------------------------------------------
+# PowerPoint keeps inserted equations separate from normal text runs, in the
+# Office Math namespace. `python-pptx` does not expose them, so they must be
+# read from the XML or they vanish without warning.
+_M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+_A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_M_T = f"{{{_M_NS}}}t"
+_M_OMATH = f"{{{_M_NS}}}oMath"
+_M_FRAC = f"{{{_M_NS}}}f"
+_M_NUM = f"{{{_M_NS}}}num"
+_M_DEN = f"{{{_M_NS}}}den"
+_M_NARY = f"{{{_M_NS}}}nary"
+_M_NARYPR = f"{{{_M_NS}}}naryPr"
+_M_SUB = f"{{{_M_NS}}}sub"
+_M_SUP = f"{{{_M_NS}}}sup"
+_M_E = f"{{{_M_NS}}}e"
+
+
+def _omml_to_text(node) -> str:
+    """Flatten an Office Math fragment into plain readable text.
+
+    Fractions become "(num)/(den)" so a card never reads like "L = 1N".
+    Everything else is the equation's own characters in order.
+    """
+    if node.tag == _M_FRAC:
+        num = node.find(_M_NUM)
+        den = node.find(_M_DEN)
+        num_text = _omml_to_text(num).strip() if num is not None else ""
+        den_text = _omml_to_text(den).strip() if den is not None else ""
+        return f"({num_text})/({den_text})"
+    if node.tag == _M_NARY:
+        # Summations store their symbol as an attribute, not as text.
+        op = node.find(_M_NARYPR)
+        symbol = op.get(f"{{{_M_NS}}}chr") if op is not None else None
+        symbol = symbol or "∑"
+        body = "".join(_omml_to_text(child) for child in node if child.tag == _M_E)
+        sub = node.find(_M_SUB)
+        sup = node.find(_M_SUP)
+        limits = ""
+        if sub is not None:
+            limits += _omml_to_text(sub).strip()
+        if sup is not None:
+            limits += "=" + _omml_to_text(sup).strip()
+        return f"{symbol}<{limits}> {body}" if limits else f"{symbol} {body}"
+    if node.tag == _M_T:
+        return node.text or ""
+    return "".join(_omml_to_text(child) for child in node)
+
+
+def _extract_pptx_equations(paragraph) -> str:
+    """Return the Office Math equations inside one paragraph, as text."""
+    equations = []
+    for el in paragraph._p.iter(_M_OMATH):
+        text = _omml_to_text(el).strip()
+        if text:
+            equations.append(text)
+    return " ".join(equations)
+
+
 def _extract_pptx_shapes(shapes, out: list[str]) -> None:
     from pptx.enum.shapes import MSO_SHAPE_TYPE
 
@@ -114,7 +172,10 @@ def _extract_pptx_shapes(shapes, out: list[str]) -> None:
         if getattr(shape, "has_text_frame", False):
             for para in shape.text_frame.paragraphs:
                 text = "".join(run.text for run in para.runs) or para.text
-                text = text.strip()
+                # An equation-only paragraph has no runs at all, so this is
+                # often the only text the paragraph has.
+                equations = _extract_pptx_equations(para)
+                text = " ".join(part for part in (text.strip(), equations) if part)
                 if text:
                     out.append(text)
         if getattr(shape, "has_table", False):
