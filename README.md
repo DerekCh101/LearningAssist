@@ -80,6 +80,15 @@ spot-check table — matching the evaluation criteria in the project scope.
 uv run pytest
 ```
 
+## Documentation
+
+| Document | Who it is for |
+|---|---|
+| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Anyone — plain-English explanation of the idea, the three methods, the checking machinery, and the measured improvement loop. No coding assumed. |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Students using the app: upload, review, study, export, troubleshooting. |
+| [`docs/FEEDBACK_LOOP.md`](docs/FEEDBACK_LOOP.md) | The evidence: before/after results on two real lecture decks. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Developers: data flow, trust boundaries, degradation paths. |
+
 ## Privacy & security
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the data flow, trust boundaries
