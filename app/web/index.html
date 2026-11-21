@@ -3,113 +3,159 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LearningAssist — AI flashcards from your slides</title>
+  <meta name="theme-color" content="#0b0d12" />
+  <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+
   <header class="topbar">
     <div class="brand">
-      <span class="logo">◎</span>
-      <div>
+      <div class="logo" aria-hidden="true">◎</div>
+      <div class="brand-text">
         <h1>LearningAssist</h1>
-        <p class="tagline">Page-grounded flashcards from your own lecture slides</p>
+        <p class="tagline">Flashcards from your own lecture slides</p>
       </div>
     </div>
     <nav id="tabs" class="tabs" role="tablist" aria-label="Main sections">
-      <button role="tab" aria-selected="true" id="tab-generate" aria-controls="view-generate" data-tab="generate" class="tab active">Generate</button>
-      <button role="tab" aria-selected="false" id="tab-decks" aria-controls="view-decks" data-tab="decks" class="tab">Decks</button>
-      <button role="tab" aria-selected="false" id="tab-study" aria-controls="view-study" data-tab="study" class="tab">Study</button>
-      <button role="tab" aria-selected="false" id="tab-settings" aria-controls="view-settings" data-tab="settings" class="tab">Settings</button>
+      <button role="tab" aria-selected="true" id="tab-generate" aria-controls="view-generate" data-tab="generate" class="tab active">
+        <span class="tab-ico" aria-hidden="true">✦</span><span>Create</span>
+      </button>
+      <button role="tab" aria-selected="false" id="tab-decks" aria-controls="view-decks" data-tab="decks" class="tab">
+        <span class="tab-ico" aria-hidden="true">▤</span><span>My decks</span>
+      </button>
+      <button role="tab" aria-selected="false" id="tab-study" aria-controls="view-study" data-tab="study" class="tab">
+        <span class="tab-ico" aria-hidden="true">◐</span><span>Study</span>
+      </button>
+      <button role="tab" aria-selected="false" id="tab-settings" aria-controls="view-settings" data-tab="settings" class="tab">
+        <span class="tab-ico" aria-hidden="true">⚙</span><span>Settings</span>
+      </button>
     </nav>
-    <a class="skip-link" href="#main-content">Skip to content</a>
   </header>
 
   <main id="main-content" tabindex="-1">
-    <!-- GENERATE --------------------------------------------------------->
+
+    <!-- ================= CREATE ================= -->
     <section id="view-generate" role="tabpanel" aria-labelledby="tab-generate" class="view active">
+
+      <div class="hero">
+        <h2>Make flashcards from a lecture, in about a minute</h2>
+        <p>Upload a PDF or PowerPoint you own. We read each page and turn the key definitions, formulas and examples into question-and-answer cards — each one showing the page it came from.</p>
+        <div class="hero-steps">
+          <div class="hero-step"><span>1</span>Upload your slides</div>
+          <div class="hero-step"><span>2</span>We make the cards</div>
+          <div class="hero-step"><span>3</span>Check &amp; study</div>
+        </div>
+      </div>
+
       <div class="card-panel">
-        <h2><span class="step">1</span> Upload your slides</h2>
-        <p class="hint">Digital PDF or PPTX you own. Scanned notes and image-only slides are out of scope.</p>
-        <input id="file" type="file" accept=".pdf,.pptx,.ppt" />
-        <div class="row">
-          <label>Deck name <input id="deckName" type="text" placeholder="e.g. Week 3 notes" /></label>
-          <label>Cards per page
-            <select id="cardsPerPage"><option>1</option><option>2</option><option selected>3</option><option>4</option></select>
+        <h3 class="panel-title">Upload your slides</h3>
+        <p class="hint">Digital PDF or PPTX that you own. Photo/scanned notes and picture-only slides aren’t supported.</p>
+
+        <label id="dropzone" class="dropzone" for="file">
+          <input id="file" type="file" accept=".pdf,.pptx,.ppt" class="sr-only" />
+          <div class="dz-icon" aria-hidden="true">⬆</div>
+          <div class="dz-main">Click to choose a file</div>
+          <div class="dz-sub">PDF or PPTX · up to 40 MB</div>
+          <div id="fileName" class="dz-file"></div>
+        </label>
+
+        <div class="grid-3">
+          <label>Deck name
+            <input id="deckName" type="text" placeholder="e.g. Week 3 notes" />
           </label>
-          <label>Approach
+          <label>Cards per page
+            <select id="cardsPerPage">
+              <option>1</option><option>2</option><option selected>3</option><option>4</option>
+            </select>
+          </label>
+          <label>How cards are made
             <select id="approach">
-              <option value="approach3" selected>Approach 3 — classifier + LLM + verification</option>
-              <option value="approach2">Approach 2 — LLM + rejection</option>
-              <option value="approach1">Approach 1 — rule-based (no LLM)</option>
+              <option value="approach3" selected>Recommended — smart + checked</option>
+              <option value="approach2">Talk to AI, check answers</option>
+              <option value="approach1">Rules only (works offline)</option>
             </select>
           </label>
         </div>
-        <button id="uploadBtn" class="primary">Upload &amp; extract</button>
-        <p id="uploadStatus" class="status"></p>
+        <p id="approachHint" class="hint hint-tight"></p>
+
+        <button id="uploadBtn" class="primary">Upload &amp; read slides</button>
+        <p id="uploadStatus" class="status" role="status"></p>
       </div>
 
       <div id="extractResult" class="card-panel hidden">
-        <h2><span class="step">2</span> Extracted pages</h2>
+        <h3 class="panel-title">What we found on each page</h3>
+        <p class="hint">Pages marked <span class="badge sparse">thin text</span> had little readable text; <span class="badge empty">no text</span> were skipped.</p>
         <div id="pageList" class="page-list"></div>
-        <button id="generateBtn" class="primary">Generate flashcards</button>
-        <p id="generateStatus" class="status"></p>
+        <button id="generateBtn" class="primary">Make flashcards</button>
+        <p id="generateStatus" class="status" role="status"></p>
       </div>
 
       <div id="genReport" class="card-panel hidden">
-        <h2>Generation report</h2>
+        <h3 class="panel-title">What happened</h3>
         <div id="reportBody"></div>
       </div>
 
       <div id="cardReview" class="card-panel hidden">
-        <div class="row space-between">
-          <h2>Review cards</h2>
-          <div class="row">
-            <label class="inline-import">Page <input id="pageFilter" type="number" min="1" placeholder="all" /></label>
-            <button id="acceptAll" class="ghost">Accept all unverified</button>
-            <button id="deleteUnverified" class="ghost">Delete unverified</button>
+        <div class="panel-head">
+          <h3 class="panel-title">Your cards</h3>
+          <div class="toolbar">
+            <label class="inline-field">Page
+              <input id="pageFilter" type="number" min="1" placeholder="all" />
+            </label>
+            <button id="acceptAll" class="ghost">Accept all unconfirmed</button>
+            <button id="deleteUnverified" class="ghost danger-ghost">Delete unconfirmed</button>
           </div>
         </div>
-        <p class="hint">Cards are grounded in their source page. Edit, delete, or accept unverified cards.</p>
+        <p class="hint">Every card cites its page. Cards marked <span class="pill warn">needs a look</span> couldn’t be confirmed from the slide text — check them before trusting.</p>
         <div id="pageSummary" class="page-summary"></div>
         <div id="cardList" class="card-list"></div>
       </div>
     </section>
 
-    <!-- DECKS ------------------------------------------------------------>
+    <!-- ================= DECKS ================= -->
     <section id="view-decks" role="tabpanel" aria-labelledby="tab-decks" class="view">
-      <div class="card-panel">
-        <div class="row space-between">
-          <h2>Your decks</h2>
-          <div class="row">
-            <label class="inline-import">Import CSV <input id="importCsv" type="file" accept=".csv" /></label>
-            <button id="refreshDecks" class="ghost">Refresh</button>
-          </div>
+      <div class="panel-head">
+        <h2>My decks</h2>
+        <div class="toolbar">
+          <label class="file-button">
+            Import cards (.csv)
+            <input id="importCsv" type="file" accept=".csv" class="sr-only" />
+          </label>
+          <button id="refreshDecks" class="ghost">Refresh</button>
         </div>
-        <div id="deckList" class="deck-grid"></div>
       </div>
+      <div id="deckList" class="deck-grid"></div>
     </section>
 
-    <!-- STUDY ------------------------------------------------------------>
+    <!-- ================= STUDY ================= -->
     <section id="view-study" role="tabpanel" aria-labelledby="tab-study" class="view">
       <div class="card-panel">
-        <h2>Study</h2>
-        <div class="row">
+        <h3 class="panel-title">Study</h3>
+        <p class="hint">Only cards that are “due” are shown, so you revisit what you’re about to forget.</p>
+        <div class="study-start">
           <label>Deck <select id="studyDeck"></select></label>
-          <button id="startStudy" class="primary">Start study session</button>
+          <button id="startStudy" class="primary">Start session</button>
         </div>
-        <p id="studyStatus" class="status"></p>
+        <p id="studyStatus" class="status" role="status"></p>
       </div>
+
       <div id="studyArea" class="card-panel hidden">
         <div class="study-meta">
           <span id="studyProgress"></span>
           <span id="studyStats"></span>
         </div>
-        <div id="flashcard" class="flashcard" role="button" tabindex="0" aria-label="Flashcard — press Enter or Space to reveal the answer">
+
+        <div class="progress-track" aria-hidden="true"><div id="studyBar" class="progress-fill"></div></div>
+
+        <div id="flashcard" class="flashcard" role="button" tabindex="0"
+             aria-label="Flashcard. Press Enter or Space to reveal the answer.">
           <div class="fc-inner">
             <div class="fc-face fc-front">
               <span class="fc-label" id="fcKind"></span>
               <p id="fcQuestion" aria-live="polite"></p>
-              <small class="fc-hint">Click to reveal answer</small>
+              <small class="fc-hint">Click, or press Space, to reveal the answer</small>
             </div>
             <div class="fc-face fc-back">
               <p id="fcAnswer"></p>
@@ -117,32 +163,43 @@
             </div>
           </div>
         </div>
+
+        <p id="revealPrompt" class="reveal-prompt">Click the card to see the answer</p>
+
         <div class="grade-row hidden" id="gradeRow">
-          <button data-grade="again" class="grade again">Again <small>10 min <kbd>1</kbd></small></button>
-          <button data-grade="hard" class="grade hard">Hard <kbd>2</kbd></button>
-          <button data-grade="good" class="grade good">Good <kbd>3</kbd></button>
-          <button data-grade="easy" class="grade easy">Easy <kbd>4</kbd></button>
+          <button data-grade="again" class="grade again">Again <small>soon <kbd>1</kbd></small></button>
+          <button data-grade="hard" class="grade hard">Hard <small><kbd>2</kbd></small></button>
+          <button data-grade="good" class="grade good">Good <small><kbd>3</kbd></small></button>
+          <button data-grade="easy" class="grade easy">Easy <small><kbd>4</kbd></small></button>
         </div>
       </div>
     </section>
 
-    <!-- SETTINGS --------------------------------------------------------->
+    <!-- ================= SETTINGS ================= -->
     <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" class="view">
       <div class="card-panel">
-        <h2>LLM settings</h2>
-        <p class="hint">Only compatible OpenAI-style endpoints. Leave the key empty to use the rule-based approach only.</p>
-        <label>Base URL <input id="setUrl" type="text" placeholder="https://llm.example.edu/v1" /></label>
-        <label>Model <input id="setModel" type="text" placeholder="model-name" /></label>
-        <label>API key <input id="setKey" type="password" placeholder="stored locally only" /></label>
-        <button id="saveSettings" class="primary">Save settings</button>
-        <p id="settingsStatus" class="status"></p>
+        <h3 class="panel-title">AI connection (optional)</h3>
+        <p class="hint">Without this, the app still works using rules only. Your key is stored on this computer and never sent anywhere except the AI service you name.</p>
+        <label>Service address <input id="setUrl" type="text" placeholder="https://…/v1" /></label>
+        <label>Model name <input id="setModel" type="text" placeholder="model-name" /></label>
+        <label>Secret key <input id="setKey" type="password" placeholder="stored locally only" /></label>
+        <button id="saveSettings" class="primary">Save</button>
+        <p id="settingsStatus" class="status" role="status"></p>
       </div>
       <div class="card-panel">
-        <h2>System status</h2>
+        <h3 class="panel-title">Status</h3>
         <div id="sysStatus"></div>
       </div>
     </section>
   </main>
+
+  <footer class="site-footer">
+    <span>LearningAssist · runs on your computer · your slides stay yours</span>
+    <a href="/static/how-it-works.html">How it works</a>
+    <a href="/static/how-it-works.html#privacy">Privacy</a>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="/static/app.js"></script>
 </body>

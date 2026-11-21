@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>How LearningAssist works</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <style>
+    .doc { max-width: 760px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    .doc h1 { font-size: clamp(1.4rem, 3vw, 1.9rem); margin: 0 0 .4rem; }
+    .doc h2 { font-size: 1.1rem; margin: 2rem 0 .6rem; }
+    .doc p, .doc li { color: var(--text-2); font-size: .94rem; line-height: 1.65; }
+    .doc ol, .doc ul { padding-left: 1.25rem; }
+    .doc li { margin: .3rem 0; }
+    .doc table { width: 100%; border-collapse: collapse; font-size: .86rem; margin: .6rem 0 1rem; }
+    .doc th, .doc td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .doc th { color: var(--muted); font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; }
+    .doc .lead { font-size: 1rem; }
+    .steps { display: grid; gap: .5rem; counter-reset: s; margin: 1rem 0; }
+    .step { display: flex; gap: .7rem; align-items: flex-start; background: var(--panel-2);
+      border: 1px solid var(--line); border-radius: 12px; padding: .7rem .85rem; }
+    .step-n { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center;
+      background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink);
+      font-weight: 800; font-size: .78rem; }
+    .step b { color: var(--text); }
+    .note { border-left: 3px solid var(--accent); background: var(--panel-2); padding: .7rem .9rem;
+      border-radius: 0 10px 10px 0; font-size: .9rem; color: var(--text-2); margin: 1rem 0; }
+    .back { display: inline-block; margin-top: 2rem; color: var(--accent); text-decoration: none; font-size: .88rem; }
+  </style>
+</head>
+<body>
+  <div class="doc">
+    <h1>How LearningAssist works</h1>
+    <p class="lead">Short version: it reads your slides, drafts questions from each page, and only
+      keeps answers it can find on that page. Nothing is guessed.</p>
+
+    <h2>The idea</h2>
+    <p>Re-reading slides feels like studying but does little. Being asked a question, trying to
+      answer from memory, then checking, is what actually sticks. This app makes those questions
+      for you, from your own lecture, for free, on your own computer.</p>
+    <div class="note">The rule it never breaks: <b>every answer must be supported by the page it
+      cites</b>. Cards the app cannot confirm are clearly marked “needs a look”, never trusted silently.</div>
+
+    <h2>What happens to your file</h2>
+    <div class="steps">
+      <div class="step"><span class="step-n">1</span><div><b>Read</b> — each page’s text is pulled out.
+        Repeated footer lines and broken maths symbols are cleaned up.</div></div>
+      <div class="step"><span class="step-n">2</span><div><b>Sort</b> — the page is split into ideas and each is
+        labelled: definition, formula, example, or not worth testing.</div></div>
+      <div class="step"><span class="step-n">3</span><div><b>Draft</b> — an AI (or simple rules, if you prefer)
+        writes a few question-and-answer cards per page.</div></div>
+      <div class="step"><span class="step-n">4</span><div><b>Check</b> — every answer is compared with its page.
+        Answers that cannot be found there are set aside for you to review.</div></div>
+      <div class="step"><span class="step-n">5</span><div><b>Study</b> — cards come back on a schedule that
+        matches how well you know them.</div></div>
+    </div>
+
+    <h2>The three methods</h2>
+    <table>
+      <thead><tr><th>Method</th><th>How it makes cards</th><th>Best for</th></tr></thead>
+      <tbody>
+        <tr><td><b>Rules only</b></td><td>Copies sentences that look like definitions or formulas. No AI, no internet.</td><td>Maximum privacy; fewer but very safe cards.</td></tr>
+        <tr><td><b>AI, then check</b></td><td>An AI writes the cards from each page, then every answer is checked.</td><td>Naturally written explanations.</td></tr>
+        <tr><td><b>Smart + checked</b> <span class="pill ok">default</span></td><td>Useful parts of the page are filtered first, an AI drafts the cards, repeats are removed, then every answer is checked.</td><td>Most cards and high trust at once.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>What “confirmed” means</h2>
+    <p>A card is confirmed when its answer can be matched to the text of its page — by word overlap,
+      by the best-matching few lines of the page, by exact phrasing, or, for short answers, by every
+      word appearing on the page. If none of those hold, the card is marked <b>needs a look</b>.
+      You can trust it, edit it, or delete it. You are the final judge of your own course.</p>
+    <p>Matching on words alone is not enough, so four extra checks run first. A card is <b>not</b>
+      confirmed if:</p>
+    <ul>
+      <li>it contains a <b>number</b> or a <b>capitalised name</b> that is not on its page
+        (a swapped year is caught this way);</li>
+      <li>most of its important words <b>never appear</b> on that page, even if the sentence sounds
+        like the course;</li>
+      <li>it says the <b>opposite</b> of the page ("non-parametric" where the page only describes
+        parametric models);</li>
+      <li>it <b>talks about the slide</b> instead of the subject ("The text asks whether…").</li>
+    </ul>
+
+    <h2 id="privacy">Your privacy</h2>
+    <ul>
+      <li>No account, no fee, no tracking.</li>
+      <li>Files stay in a folder on your computer.</li>
+      <li>Only page text is sent to an AI service, and only if you choose an AI method.
+        “Rules only” sends nothing.</li>
+      <li>You can point it at a local AI model so nothing leaves the machine at all.</li>
+    </ul>
+
+    <a class="back" href="/">← Back to LearningAssist</a>
+  </div>
+</body>
+</html>
