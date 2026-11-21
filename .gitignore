@@ -15,3 +15,8 @@ data/samples/
 data/llm_cache/
 data/settings.json
 node_modules/
+
+data/feedback/
+node_modules/
+package.json
+package-lock.json

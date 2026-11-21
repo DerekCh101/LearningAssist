@@ -21,6 +21,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from app.config import settings
+from app.nlp.mathnorm import comparable, is_junk_answer
 
 _TOKEN = re.compile(r"[A-Za-z0-9_']+|[\u4e00-\u9fff]")
 STOPWORDS = {
@@ -50,15 +51,34 @@ def embeddings_available() -> bool:
 
 
 def tfidf_similarity(answer: str, source: str) -> float:
-    a_tokens = [t for t in _tokens(answer) if t not in STOPWORDS]
+    a_tokens = [t for t in _tokens(comparable(answer)) if t not in STOPWORDS]
     if not a_tokens or not source.strip():
         return 0.0
     try:
         vec = TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)
-        matrix = vec.fit_transform([source, answer])
+        matrix = vec.fit_transform([comparable(source), comparable(answer)])
         return float(cosine_similarity(matrix[0:1], matrix[1:2])[0][0])
     except ValueError:
         return 0.0
+
+
+def best_passage_similarity(answer: str, source: str, window: int = 3) -> float:
+    """Similarity against the best-matching run of `window` source lines.
+
+    A page's whole text dilutes a single formula or one-line claim; the claim is
+    usually grounded by a small contiguous passage. Comparing against the best
+    passage measures support more fairly without loosening the similarity gate.
+    """
+    lines = [ln for ln in source.split("\n") if ln.strip()]
+    if not lines:
+        return 0.0
+    if len(lines) <= window:
+        return tfidf_similarity(answer, source)
+    best = 0.0
+    for start in range(len(lines) - window + 1):
+        passage = "\n".join(lines[start : start + window])
+        best = max(best, tfidf_similarity(answer, passage))
+    return best
 
 
 def embedding_similarity(answer: str, source: str) -> float | None:
@@ -66,7 +86,7 @@ def embedding_similarity(answer: str, source: str) -> float | None:
     if model is None:
         return None
     try:
-        vectors = model.encode([source, answer], normalize_embeddings=True)
+        vectors = model.encode([comparable(source), comparable(answer)], normalize_embeddings=True)
         return float(np.dot(vectors[0], vectors[1]))
     except Exception:  # noqa: BLE001
         return None
@@ -103,6 +123,17 @@ def _ngram_containment(answer: str, source: str) -> float:
     return len(a_grams & s_grams) / len(a_grams)
 
 
+def _all_content_words_present(answer: str, source: str) -> bool:
+    """True when every content word of the answer occurs in the source."""
+    answer_words = {
+        w for w in _tokens(comparable(answer)) if w not in STOPWORDS and len(w) > 1
+    }
+    if not answer_words or len(answer_words) > 25:
+        return False
+    source_words = set(_tokens(comparable(source)))
+    return answer_words.issubset(source_words)
+
+
 def verify_answer(
     answer: str,
     source: str,
@@ -116,17 +147,29 @@ def verify_answer(
         use_embeddings = settings.enable_embeddings
 
     tfidf = tfidf_similarity(answer, source)
+    passage = best_passage_similarity(answer, source)
     emb = embedding_similarity(answer, source) if use_embeddings else None
     containment = _ngram_containment(answer, source)
 
-    score = max(tfidf, containment * 0.9, emb or 0.0)
+    score = max(tfidf, passage * 0.9, containment * 0.9, emb or 0.0)
 
     if not _tokens(answer):
         return VerificationResult(False, 0.0, tfidf, emb, "empty answer")
+    if is_junk_answer(answer):
+        return VerificationResult(False, 0.0, tfidf, emb, "answer is extraction scaffolding")
 
     # High verbatim overlap always passes; otherwise require similarity gates.
     if containment >= 0.5:
         return VerificationResult(True, max(score, 0.6), tfidf, emb, "verbatim support")
+
+    # Short answers ("It mitigates overfitting.") carry few tokens, so TF-IDF is
+    # unfairly low even when every word appears in the source. If *all* of an
+    # answer's content words are present in the source, accept it.
+    if _all_content_words_present(answer, source):
+        return VerificationResult(True, max(score, 0.55), tfidf, emb, "all content words in source")
+
+    if passage >= max(tfidf_min + 0.1, 0.28):
+        return VerificationResult(True, max(score, 0.6), passage, emb, "supported by a passage")
 
     if tfidf < tfidf_min:
         return VerificationResult(

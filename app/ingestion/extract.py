@@ -32,7 +32,9 @@ _UUID_JUNK = re.compile(r"^[\s\-_=*•\.·|]+$")
 
 
 def _clean_text(raw: str) -> str:
-    """Normalise whitespace while keeping line structure meaningful."""
+    """Normalise whitespace and drop running headers/footers while keeping structure."""
+    from app.nlp.mathnorm import strip_running_lines
+
     lines: list[str] = []
     for line in raw.replace("\r", "\n").split("\n"):
         line = re.sub(r"[ \t\u00a0]+", " ", line).strip()
@@ -44,9 +46,10 @@ def _clean_text(raw: str) -> str:
             continue
         lines.append(line)
     joined = "\n".join(lines).strip()
+    joined = strip_running_lines(joined)
     # collapse runs of blank lines
     joined = re.sub(r"\n{3,}", "\n\n", joined)
-    return joined
+    return joined.strip()
 
 
 def _assess(text: str, meta: dict) -> str:

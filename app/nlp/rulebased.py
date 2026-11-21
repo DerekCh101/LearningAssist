@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 
 from app.ingestion.segment import Segment
+from app.nlp.dedup import jaccard
+from app.nlp.mathnorm import clean_span, is_junk_answer
 
 _DEF_PATTERNS = [
     re.compile(r"(?i)^(?:definition\s*[:\-]\s*)?(?P<term>[A-Z][\w\- ]{1,60}?)\s+(?:is|are)\s+(?:a|an|the)\s+(?P<def>.{4,})"),
@@ -37,6 +39,7 @@ class RuleCard:
 
 
 def _shorten(text: str, limit: int = 240) -> str:
+    text = clean_span(text)
     text = " ".join(text.split())
     if len(text) <= limit:
         return text
@@ -103,6 +106,9 @@ def _formula_card(segment: Segment) -> RuleCard | None:
 
     # Strip any leftover formula label prefix from the answer text.
     answer_parts = [_FORMULA_LABEL.sub(r"\1", ln).strip() or ln for ln in formula_lines[:3]]
+    answer = _shorten(" ; ".join(answer_parts))
+    if is_junk_answer(answer):
+        return None
     question = (
         f"What is the formula for {label}?"
         if label and label.lower() not in {"formula", "equation"}
@@ -110,7 +116,7 @@ def _formula_card(segment: Segment) -> RuleCard | None:
     )
     return RuleCard(
         question=question,
-        answer=_shorten(" ; ".join(answer_parts)),
+        answer=answer,
         kind="formula",
         source_text=segment.text,
     )
@@ -143,13 +149,26 @@ def generate_from_segment(segment: Segment) -> list[RuleCard]:
     return cards
 
 
-def generate_from_segments(segments: list[Segment], max_per_page: int = 3) -> list[RuleCard]:
+def generate_from_segments(segments: list[Segment], max_per_page: int = 3,
+                           buildup_window: int = 6) -> list[RuleCard]:
     per_page: dict[int, int] = {}
     out: list[RuleCard] = []
+    seen: list[tuple[int, str]] = []
     for seg in segments:
         if per_page.get(seg.page_no, 0) >= max_per_page:
             continue
         for card in generate_from_segment(seg):
+            # "Build-up" slides repeat the same claim across a short run of pages
+            # (e.g. a derivation added one line at a time). Collapse those, but
+            # keep the same definition when it recurs much later in the deck.
+            key = " ".join(card.question.lower().split())
+            near_dup = any(
+                abs(seg.page_no - prev_page) <= buildup_window and jaccard(key, prev_key) >= 0.8
+                for prev_page, prev_key in seen
+            )
+            if near_dup:
+                continue
+            seen.append((seg.page_no, key))
             out.append(card)
             per_page[seg.page_no] = per_page.get(seg.page_no, 0) + 1
     return out
