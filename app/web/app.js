@@ -415,6 +415,19 @@ function renderPageSummaryFromCards(cards) {
 }
 
 /* ---------- decks ---------- */
+/**
+ * One honest line about whether a deck is ready to trust before an exam.
+ * "Needs a look" cards are answers the checker could not confirm; on a deck
+ * with none, say so plainly instead of showing an empty state.
+ */
+function readinessLine(deck) {
+  const unverified = deck.unverified_count || 0;
+  if (unverified === 0) {
+    return `<div class="deck-meta deck-ready ok">✓ every card confirmed</div>`;
+  }
+  return `<div class="deck-meta deck-ready warn">⚠ ${unverified} card${unverified === 1 ? "" : "s"} need a look before you trust this deck</div>`;
+}
+
 async function loadDecks() {
   const container = $("#deckList");
   container.innerHTML = `<p class="hint">Loading…</p>`;
@@ -431,6 +444,7 @@ async function loadDecks() {
         <h3>${esc(d.name)}</h3>
         <div class="deck-meta">${esc(d.source_name)}</div>
         <div class="deck-meta">${d.card_count} cards · ${d.page_count} pages</div>
+        ${readinessLine(d)}
         <div class="deck-due ${d.stats.due ? "" : "zero"}">${d.stats.due ? `${d.stats.due} due now` : "nothing due"}</div>
         <div class="deck-actions">
           <button class="chip" data-act="study">Study</button>

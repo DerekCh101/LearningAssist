@@ -13,10 +13,11 @@ rejected rather than invented.
 # One-time: install uv (fast Python package manager)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 
-uv sync --dev          # install dependencies
-uv run uvicorn app.main:app --reload
-# open http://127.0.0.1:8000
+./start.sh
+# installs dependencies on first run, then serves http://127.0.0.1:8000
 ```
+
+For development with auto-reload: `uv run uvicorn app.main:app --reload`
 
 Generate a demo deck to try it out:
 
@@ -86,6 +87,7 @@ uv run pytest
 |---|---|
 | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Anyone — plain-English explanation of the idea, the three methods, the checking machinery, and the measured improvement loop. No coding assumed. |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Students using the app: upload, review, study, export, troubleshooting. |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | A three-minute shot list for recording a demo, with measured timings and honest caveats. |
 | [`docs/FEEDBACK_LOOP.md`](docs/FEEDBACK_LOOP.md) | The evidence: before/after results on two real lecture decks. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Developers: data flow, trust boundaries, degradation paths. |
 

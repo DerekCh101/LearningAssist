@@ -403,6 +403,9 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
   font-size: 0.72rem; font-weight: 700; color: var(--accent);
 }
 .deck-due.zero { color: var(--muted); }
+.deck-ready { font-weight: 600; }
+.deck-ready.ok { color: var(--good); }
+.deck-ready.warn { color: var(--warn); }
 .deck-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
 
 /* ---------- study ---------- */
