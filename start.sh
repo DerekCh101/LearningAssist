@@ -51,6 +51,20 @@ PORT="${PORT:-8000}"
 # password. Any other address is reachable by others, so the password gate is
 # switched on and a password is generated if one was not supplied.
 HOST="${HOST:-127.0.0.1}"
+
+# Refuse early, in plain words, if this port is already taken. Otherwise uvicorn
+# prints a stack trace, the script exits, and it looks like the app is "already
+# running and quitting" for no reason.
+if command -v ss >/dev/null 2>&1 && ss -ltn 2>/dev/null | grep -q ":${PORT} "; then
+  say "Port ${PORT} is already in use."
+  say ""
+  say "Another copy of LearningAssist (or another program) is using it. Either:"
+  say "  - open the copy that is already there:  http://127.0.0.1:${PORT}"
+  say "  - stop it:  pkill -f 'uvicorn app.main:app'"
+  say "  - or use a different port:  PORT=9000 ./start.sh"
+  exit 1
+fi
+
 if [ "$HOST" = "127.0.0.1" ] || [ "$HOST" = "localhost" ]; then
   URL="http://127.0.0.1:${PORT}"
   SHARED=0
