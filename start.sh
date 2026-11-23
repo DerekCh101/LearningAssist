@@ -4,16 +4,17 @@
 #   ./start.sh                        # normal start, http://127.0.0.1:8000
 #   PORT=9000 ./start.sh              # use a different port
 #   HOST=0.0.0.0 ./start.sh           # share on your network (password required)
-#   ./start.sh --tunnel               # share with your own devices via Cloudflare
+#   ./start.sh --tunnel               # share over a public Cloudflare link
 #
 # When HOST is not 127.0.0.1 the app is reachable by others, so it switches on a
 # shared-password login and prints a password (or uses LA_SHARED_PASSWORD). The
 # AI service address and key are fixed at start-up and cannot be changed from
 # the browser, so a visitor cannot redirect the key.
 #
-# --tunnel uses Cloudflare's "privately shared" tunnel: your teammate needs the
-# link you are given by the command it prints AND must be on the same Cloudflare
-# login or receive an invite. It does NOT create a public URL.
+# --tunnel also turns that password gate on, because the public link would
+# otherwise publish every deck. The link itself is a Cloudflare quick tunnel
+# (no account needed): anyone holding the URL reaches the sign-in page, so the
+# password is what protects it.
 #
 # This script only exists to remove setup friction: it checks for `uv`, installs
 # the Python packages the first time, then runs the web server.
@@ -51,6 +52,15 @@ PORT="${PORT:-8000}"
 # password. Any other address is reachable by others, so the password gate is
 # switched on and a password is generated if one was not supplied.
 HOST="${HOST:-127.0.0.1}"
+
+# --tunnel implies sharing: the tunnel exposes this port to the internet, so the
+# password gate must be on. Without this, the tunnel would publish an app that
+# serves every deck to anyone holding the link.
+if [ "${1:-}" = "--tunnel" ]; then
+  if [ "$HOST" = "127.0.0.1" ] || [ "$HOST" = "localhost" ]; then
+    HOST="0.0.0.0"
+  fi
+fi
 
 # Refuse early, in plain words, if this port is already taken. Otherwise uvicorn
 # prints a stack trace, the script exits, and it looks like the app is "already
@@ -122,9 +132,13 @@ if [ "${1:-}" = "--tunnel" ]; then
     say "  https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
     exit 1
   fi
-  say "Starting a tunnel limited to your own Cloudflare account."
-  say "Run this from a second terminal, and share only with people you invite:"
-  say "  cloudflared tunnel --url ${URL}"
+  say "Now open the public link. In a SECOND terminal run:"
+  say ""
+  say "  cloudflared tunnel --url http://127.0.0.1:${PORT} --no-autoupdate"
+  say ""
+  say "It prints a https://...trycloudflare.com link about 5 seconds later."
+  say "Send your groupmate that link TOGETHER WITH the password above."
+  say "Anyone without the password sees only the sign-in page."
   say ""
 fi
 
