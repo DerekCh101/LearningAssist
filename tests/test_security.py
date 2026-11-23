@@ -237,6 +237,36 @@ def test_generation_is_rate_limited_when_shared(tmp_path, monkeypatch):
     assert "too many" in limited.json()["detail"].lower()
 
 
+def test_login_over_plain_http_actually_keeps_the_session(tmp_path, monkeypatch):
+    """A LAN demo is served over http; the cookie must survive there.
+
+    With Secure set unconditionally the browser dropped the cookie, so the
+    password was accepted and the page bounced straight back to the form.
+    """
+    client = TestClient(_public_app(tmp_path, monkeypatch), base_url="http://10.0.2.15:8000")
+    client.post("/login", data={"password": "correct horse", "next": "/"})
+    assert client.get("/api/decks").json() == {"decks": ["private deck"]}
+
+
+def test_login_over_https_marks_the_cookie_secure(tmp_path, monkeypatch):
+    client = TestClient(_public_app(tmp_path, monkeypatch), base_url="https://shared.test")
+    response = client.post(
+        "/login", data={"password": "correct horse", "next": "/"}, follow_redirects=False
+    )
+    assert "Secure" in response.headers["set-cookie"]
+
+
+def test_forwarded_https_from_a_tunnel_marks_the_cookie_secure(tmp_path, monkeypatch):
+    client = TestClient(_public_app(tmp_path, monkeypatch), base_url="http://127.0.0.1:8000")
+    response = client.post(
+        "/login",
+        data={"password": "correct horse", "next": "/"},
+        headers={"X-Forwarded-Proto": "https"},
+        follow_redirects=False,
+    )
+    assert "Secure" in response.headers["set-cookie"]
+
+
 def test_health_stays_reachable_for_launchers(tmp_path, monkeypatch):
     # Real shared links arrive over HTTPS (a tunnel), where a Secure cookie
     # is sent. A plain-http client correctly withholds it, so simulate HTTPS.

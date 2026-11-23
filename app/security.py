@@ -188,17 +188,31 @@ def clear_login_cookies(response):
     return response
 
 
-def set_session_cookie(response, token: str):
+def set_session_cookie(response, token: str, secure: bool = True):
+    """Store the session cookie.
+
+    ``secure`` must be False when the browser is talking plain http (a LAN
+    address, or ``http://127.0.0.1``), because browsers refuse a Secure cookie
+    on http: the login would appear to succeed and then bounce straight back to
+    the password page. A tunnel serves https, so it keeps the stricter flag.
+    """
     response.set_cookie(
         COOKIE_NAME,
         token,
         httponly=True,
         samesite="lax",
-        secure=True,
+        secure=secure,
         max_age=60 * 60 * 12,
         path="/",
     )
     return response
+
+
+def is_https(request: Request) -> bool:
+    proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if proto:
+        return proto == "https"
+    return request.url.scheme == "https"
 
 
 def redirect_to_login(next_url: str = "/") -> RedirectResponse:
@@ -259,7 +273,9 @@ def install(app, data_dir: Path) -> bool:
                     next_url = "/"
                 if password_matches(_form_value(body, "password"), password):
                     throttle.reset(who)
-                    return set_session_cookie(RedirectResponse(next_url, status_code=303), token)
+                    return set_session_cookie(
+                        RedirectResponse(next_url, status_code=303), token, secure=is_https(request)
+                    )
                 throttle.record(who)
                 return login_page(LOGIN_PATH, next_url, "That password is not right.")
 
