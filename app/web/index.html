@@ -179,13 +179,14 @@
     <!-- ================= SETTINGS ================= -->
     <section id="view-settings" role="tabpanel" aria-labelledby="tab-settings" class="view">
       <div class="card-panel">
-        <h3 class="panel-title">AI connection (optional)</h3>
-        <p class="hint">Without this, the app still works using rules only. Your key is stored on this computer and never sent anywhere except the AI service you name.</p>
-        <label>Service address <input id="setUrl" type="text" placeholder="https://…/v1" /></label>
-        <label>Model name <input id="setModel" type="text" placeholder="model-name" /></label>
-        <label>Secret key <input id="setKey" type="password" placeholder="stored locally only" /></label>
-        <button id="saveSettings" class="primary">Save</button>
-        <p id="settingsStatus" class="status" role="status"></p>
+        <h3 class="panel-title">AI connection (fixed for safety)</h3>
+        <p class="hint">The AI service, model and key are read from this computer's configuration when the app starts. They cannot be changed from the page: a page that could change the service address could also have your key sent to a stranger.</p>
+        <dl class="settings-readonly">
+          <div><dt>Service</dt><dd id="setUrlShow">—</dd></div>
+          <div><dt>Model</dt><dd id="setModelShow">—</dd></div>
+          <div><dt>Secret key</dt><dd id="setKeyShow">—</dd></div>
+        </dl>
+        <p class="hint">To use a different service or key, edit <code>LA_LLM_BASE_URL</code>, <code>LA_LLM_MODEL</code> and <code>LA_LLM_API_KEY</code> in the <code>.env</code> file, then restart the app.</p>
       </div>
       <div class="card-panel">
         <h3 class="panel-title">Status</h3>

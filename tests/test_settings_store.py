@@ -10,10 +10,26 @@ from app.settings_store import (
 
 
 def test_save_and_load_roundtrip(tmp_path):
-    save_overrides(tmp_path, {"llm_model": "m1", "llm_api_key": "secret", "junk": 1})
+    save_overrides(tmp_path, {"cards_per_page": 4, "junk": 1})
     loaded = load_overrides(tmp_path)
-    assert loaded == {"llm_model": "m1", "llm_api_key": "secret"}
+    assert loaded == {"cards_per_page": 4}
     assert "junk" not in settings_file(tmp_path).read_text()
+
+
+def test_ai_endpoint_and_key_are_never_persisted(tmp_path):
+    """Credentials live in the environment only; saving them must be a no-op.
+
+    Accepting them over HTTP let any visitor repoint the model URL and receive
+    the key in the Authorization header.
+    """
+    save_overrides(
+        tmp_path,
+        {"llm_model": "m1", "llm_base_url": "http://attacker.invalid/v1", "llm_api_key": "secret"},
+    )
+    assert load_overrides(tmp_path) == {}
+    written = settings_file(tmp_path).read_text()
+    assert "secret" not in written
+    assert "attacker" not in written
 
 
 def test_missing_file_returns_empty(tmp_path):
@@ -25,8 +41,8 @@ def test_corrupt_file_returns_empty(tmp_path):
     assert load_overrides(tmp_path) == {}
 
 
-def test_key_file_permissions(tmp_path):
-    save_overrides(tmp_path, {"llm_api_key": "x"})
+def test_settings_file_permissions(tmp_path):
+    save_overrides(tmp_path, {"cards_per_page": 2})
     mode = stat.S_IMODE(os.stat(settings_file(tmp_path)).st_mode)
     assert mode & 0o077 == 0  # no group/other access
 

@@ -42,6 +42,26 @@ Settings come from environment variables (a local `.env` works):
 For a fully offline setup point `LA_LLM_BASE_URL` at a local Ollama server
 (`http://localhost:11434/v1`) and use a local model name.
 
+The endpoint, model and key are read from the environment **at start-up** and
+cannot be changed from the browser. This is deliberate: the app attaches the key
+to every AI request, so a page able to change the endpoint could have the key
+sent to a stranger. To change them, edit `.env` and restart.
+
+## Sharing with other people
+
+The app listens on `127.0.0.1` only, so by default nothing but your own browser
+can reach it. If you deliberately share it:
+
+```bash
+./start.sh --tunnel          # prints a one-session password
+HOST=0.0.0.0 ./start.sh      # same, for devices on your network
+```
+
+Both switch on a password login (`LA_SHARED_PASSWORD` overrides the generated
+one) that hides every page and deck until signed in, throttle repeated password
+guesses, and cap AI generation per hour (`LA_GENERATE_PER_HOUR`, default 12).
+The endpoint stays fixed, so even a signed-in visitor cannot redirect the key.
+
 Optional embedding-based verification:
 
 ```bash

@@ -3,8 +3,13 @@
 #
 #   ./start.sh                        # normal start, http://127.0.0.1:8000
 #   PORT=9000 ./start.sh              # use a different port
-#   HOST=0.0.0.0 ./start.sh           # let other devices on your network connect
+#   HOST=0.0.0.0 ./start.sh           # share on your network (password required)
 #   ./start.sh --tunnel               # share with your own devices via Cloudflare
+#
+# When HOST is not 127.0.0.1 the app is reachable by others, so it switches on a
+# shared-password login and prints a password (or uses LA_SHARED_PASSWORD). The
+# AI service address and key are fixed at start-up and cannot be changed from
+# the browser, so a visitor cannot redirect the key.
 #
 # --tunnel uses Cloudflare's "privately shared" tunnel: your teammate needs the
 # link you are given by the command it prints AND must be on the same Cloudflare
@@ -42,20 +47,48 @@ if ! uv sync --dev >/dev/null 2>&1; then
 fi
 
 PORT="${PORT:-8000}"
+# Localhost-only means only this computer can reach the app, so it needs no
+# password. Any other address is reachable by others, so the password gate is
+# switched on and a password is generated if one was not supplied.
 HOST="${HOST:-127.0.0.1}"
-
-if [ "$HOST" != "127.0.0.1" ]; then
-  # Warn loudly: this server has no login screen, and anyone who can reach it
-  # can use the saved API key.
+if [ "$HOST" = "127.0.0.1" ] || [ "$HOST" = "localhost" ]; then
+  URL="http://127.0.0.1:${PORT}"
+  SHARED=0
+else
   LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
   URL="http://${LAN_IP:-<your-ip>}:${PORT}"
-else
-  URL="http://127.0.0.1:${PORT}"
+  SHARED=1
+fi
+
+if [ "$SHARED" = "1" ]; then
+  export LA_PUBLIC=true
+  if [ -z "${LA_SHARED_PASSWORD:-}" ]; then
+    LA_SHARED_PASSWORD="$(uv run python -c 'import secrets; print(secrets.token_urlsafe(6))')"
+    export LA_SHARED_PASSWORD
+    GENERATED_PASSWORD=1
+  else
+    GENERATED_PASSWORD=0
+  fi
 fi
 
 say ""
 say "  LearningAssist is starting."
 say "  Open this in your browser:  ${URL}"
+if [ "$SHARED" = "1" ]; then
+  say ""
+  say "  This address is reachable by other devices, so a password is required."
+  if [ "$GENERATED_PASSWORD" = "1" ]; then
+    say "  Password for this session:  ${LA_SHARED_PASSWORD}"
+    say "  (Generated for you. Share it only with people you invite. It changes"
+    say "   when you restart unless you set LA_SHARED_PASSWORD yourself.)"
+  else
+    say "  Password: the LA_SHARED_PASSWORD you set."
+  fi
+  say ""
+  say "  The AI service address and key cannot be changed from the browser,"
+  say "  so a visitor cannot make the app send your key anywhere."
+  say "  Stop the app when you are finished sharing."
+fi
 say ""
 say "  Leave this window open while you use the app."
 say "  Press Ctrl+C here to stop it."
@@ -78,13 +111,6 @@ if [ "${1:-}" = "--tunnel" ]; then
   say "Starting a tunnel limited to your own Cloudflare account."
   say "Run this from a second terminal, and share only with people you invite:"
   say "  cloudflared tunnel --url ${URL}"
-  say ""
-fi
-
-if [ "$HOST" != "127.0.0.1" ]; then
-  say "IMPORTANT: this app has no login screen."
-  say "Anyone who can reach ${URL} can read your decks and use the saved AI key."
-  say "Share only on a network you trust, and stop the app when finished."
   say ""
 fi
 

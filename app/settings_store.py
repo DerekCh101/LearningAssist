@@ -15,9 +15,10 @@ from pathlib import Path
 from typing import Any
 
 PERSISTED_KEYS = (
-    "llm_base_url",
-    "llm_model",
-    "llm_api_key",
+    # llm_base_url / llm_model / llm_api_key are deliberately absent: they come
+    # from the environment only. Loading them from this file let a stored value
+    # outlive the code fix, and let any HTTP caller redirect the request that
+    # carries the API key. See app/main.py::update_settings.
     "llm_temperature",
     "cards_per_page",
     "tfidf_min_similarity",
@@ -25,6 +26,37 @@ PERSISTED_KEYS = (
     "enable_embeddings",
     "daily_new_card_limit",
 )
+
+
+def purge_llm_credentials(data_dir: Path) -> list[str]:
+    """Delete any endpoint/model/key left in settings.json by older versions.
+
+    Returns the names removed. Safe to call on every start-up; a file with
+    nothing to remove is left alone.
+    """
+    path = settings_file(data_dir)
+    if not path.exists():
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    removed = [k for k in ("llm_base_url", "llm_model", "llm_api_key") if k in data]
+    if not removed:
+        return []
+    for key in removed:
+        data.pop(key, None)
+    try:
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        with contextlib.suppress(OSError):  # pragma: no cover - platform dependent
+            os.chmod(tmp, 0o600)
+        tmp.replace(path)
+    except OSError:  # pragma: no cover - platform dependent
+        return []
+    return removed
 
 
 def settings_file(data_dir: Path) -> Path:

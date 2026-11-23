@@ -650,14 +650,14 @@ async function gradeCard(grade) {
 async function loadSettings() {
   try {
     const [s, health] = await Promise.all([api("/api/settings"), api("/api/health")]);
-    $("#setUrl").value = s.llm_base_url || "";
-    $("#setModel").value = s.llm_model || "";
-    $("#setKey").placeholder = s.llm_api_key_set
-      ? `key saved (${s.llm_api_key_hint}) — leave blank to keep`
+    $("#setUrlShow").textContent = s.llm_base_url || "not set";
+    $("#setModelShow").textContent = s.llm_model || "not set";
+    $("#setKeyShow").textContent = s.llm_api_key_set
+      ? "set (never shown)"
       : "not set — rules-only mode works without it";
     $("#sysStatus").innerHTML = `
       <div><span>AI service</span><span><span class="dot ${s.llm_model ? "on" : "off"}"></span>${esc(s.llm_model || "not set")}</span></div>
-      <div><span>Secret key</span><span><span class="dot ${s.llm_api_key_set ? "on" : "off"}"></span>${s.llm_api_key_set ? "saved on this computer" : "missing"}</span></div>
+      <div><span>Secret key</span><span><span class="dot ${s.llm_api_key_set ? "on" : "off"}"></span>${s.llm_api_key_set ? "set on this computer" : "missing"}</span></div>
       <div><span>Answer checking</span><span><span class="dot ${health.embeddings_available ? "on" : "off"}"></span>${health.embeddings_available ? "full (AI + word matching)" : "word matching only"}</span></div>
       <div><span>Where your files go</span><span>stored on this computer only</span></div>
     `;
@@ -667,25 +667,8 @@ async function loadSettings() {
 }
 
 function initSettings() {
-  $("#saveSettings").addEventListener("click", async () => {
-    const status = $("#settingsStatus");
-    const body = { llm_base_url: $("#setUrl").value, llm_model: $("#setModel").value };
-    const key = $("#setKey").value.trim();
-    if (key) body.llm_api_key = key;
-    try {
-      await api("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      $("#setKey").value = "";
-      setStatus(status, "Saved.", "ok");
-      toast("Settings saved.");
-      loadSettings();
-    } catch (err) {
-      setStatus(status, friendlyError(err.message), "error");
-    }
-  });
+  // The AI address, model and key are read from the environment and are not
+  // editable from the browser, so there is nothing to submit here.
 }
 
 /* ---------- boot ---------- */

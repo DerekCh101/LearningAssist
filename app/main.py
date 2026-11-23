@@ -1,6 +1,7 @@
 """FastAPI application: local, privacy-respecting flashcard generator."""
 from __future__ import annotations
 
+import logging
 import os
 import time
 from pathlib import Path
@@ -11,24 +12,46 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Res
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from app import security
 from app.config import settings
 from app.ingestion.extract import ExtractionError, extract, with_quality
 from app.nlp.approaches import APPROACHES, run_approach
 from app.nlp.generator import LLMClient, LLMError
 from app.nlp.verify import embeddings_available
-from app.settings_store import apply_overrides, load_overrides, save_overrides
+from app.settings_store import (
+    apply_overrides,
+    load_overrides,
+    purge_llm_credentials,
+    save_overrides,
+)
 from app.storage import export as deck_export
 from app.storage import files
 from app.storage.db import Database
 from app.study import scheduler
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+logger = logging.getLogger("learningassist")
 
 app = FastAPI(title="LearningAssist", version="0.1.0")
 db = Database(settings.db_path)
 
-# User overrides (endpoint/model/key etc.) take precedence over env defaults.
+# User preferences may be stored locally. The AI endpoint, model and key never
+# are: they come from the environment, and any copy left by an older version is
+# removed here so a stored value cannot outlive this fix.
 apply_overrides(settings, load_overrides(settings.data_dir))
+for _removed in purge_llm_credentials(settings.data_dir):
+    if _removed == "llm_api_key":
+        logger.warning(
+            "Removed a saved AI key from data/settings.json. The key now comes only "
+            "from LA_LLM_API_KEY; if you had pasted one into the app before, "
+            "replace it in .env with a new key."
+        )
+    else:
+        logger.info("Removed saved %s from data/settings.json (environment only now).", _removed)
+
+# Attach the shared-password gate before any route exists, so no endpoint can
+# be defined outside it. A no-op when the app is bound to localhost.
+security.install(app, settings.data_dir)
 
 
 # ---------------------------------------------------------------------------
@@ -60,6 +83,11 @@ class BulkRequest(BaseModel):
 
 
 class SettingsUpdate(BaseModel):
+    """Preferences only. The AI address/model/key are fixed at startup.
+
+    The fields still exist so an old client gets a clear 403 instead of a
+    silently ignored request.
+    """
     llm_base_url: str | None = None
     llm_model: str | None = None
     llm_api_key: str | None = None
@@ -87,7 +115,8 @@ def get_settings() -> dict[str, Any]:
         "llm_base_url": settings.llm_base_url,
         "llm_model": settings.llm_model,
         "llm_api_key_set": bool(key),
-        "llm_api_key_hint": (key[:4] + "…" + key[-2:]) if len(key) > 6 else "",
+        # Never echo any part of the key. Even a hint narrows a guess.
+        "llm_connection_locked": True,
         "cards_per_page": settings.cards_per_page,
         "tfidf_min_similarity": settings.tfidf_min_similarity,
         "embed_min_similarity": settings.embed_min_similarity,
@@ -99,21 +128,25 @@ def get_settings() -> dict[str, Any]:
 
 @app.put("/api/settings")
 def update_settings(body: SettingsUpdate) -> dict[str, Any]:
-    if body.llm_base_url is not None:
-        settings.llm_base_url = body.llm_base_url.strip()
-    if body.llm_model is not None:
-        settings.llm_model = body.llm_model.strip()
-    if body.llm_api_key is not None:
-        settings.llm_api_key = body.llm_api_key.strip()
+    """Preferences may change; the AI destination and credentials may not.
+
+    The address, model and key are fixed at startup from the environment
+    (LA_LLM_BASE_URL / LA_LLM_MODEL / LA_LLM_API_KEY). Accepting them over HTTP
+    let any visitor repoint the model URL and receive the saved key in the
+    Authorization header, so those fields are refused rather than merged.
+    Changing them means editing `.env` and restarting.
+    """
+    if body.llm_base_url is not None or body.llm_model is not None or body.llm_api_key is not None:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "The AI service address, model and key are fixed by this computer's "
+                "settings. Change them in .env (LA_LLM_BASE_URL, LA_LLM_MODEL, "
+                "LA_LLM_API_KEY) and restart the app."
+            ),
+        )
 
     overrides = load_overrides(settings.data_dir)
-    overrides.update(
-        {
-            "llm_base_url": settings.llm_base_url,
-            "llm_model": settings.llm_model,
-            "llm_api_key": settings.llm_api_key,
-        }
-    )
     save_overrides(settings.data_dir, overrides)
     return get_settings()
 
