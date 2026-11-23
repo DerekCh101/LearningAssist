@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # Start LearningAssist with one command.
 #
-#   ./start.sh              # normal start, opens on http://127.0.0.1:8000
-#   PORT=9000 ./start.sh    # use a different port
+#   ./start.sh                        # normal start, http://127.0.0.1:8000
+#   PORT=9000 ./start.sh              # use a different port
+#   HOST=0.0.0.0 ./start.sh           # let other devices on your network connect
+#   ./start.sh --tunnel               # share with your own devices via Cloudflare
+#
+# --tunnel uses Cloudflare's "privately shared" tunnel: your teammate needs the
+# link you are given by the command it prints AND must be on the same Cloudflare
+# login or receive an invite. It does NOT create a public URL.
 #
 # This script only exists to remove setup friction: it checks for `uv`, installs
 # the Python packages the first time, then runs the web server.
@@ -36,7 +42,16 @@ if ! uv sync --dev >/dev/null 2>&1; then
 fi
 
 PORT="${PORT:-8000}"
-URL="http://127.0.0.1:${PORT}"
+HOST="${HOST:-127.0.0.1}"
+
+if [ "$HOST" != "127.0.0.1" ]; then
+  # Warn loudly: this server has no login screen, and anyone who can reach it
+  # can use the saved API key.
+  LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+  URL="http://${LAN_IP:-<your-ip>}:${PORT}"
+else
+  URL="http://127.0.0.1:${PORT}"
+fi
 
 say ""
 say "  LearningAssist is starting."
@@ -54,4 +69,23 @@ elif command -v open >/dev/null 2>&1; then
   ( sleep 2; open "$URL" >/dev/null 2>&1 ) &
 fi
 
-exec uv run uvicorn app.main:app --host 127.0.0.1 --port "$PORT"
+if [ "${1:-}" = "--tunnel" ]; then
+  if ! command -v cloudflared >/dev/null 2>&1; then
+    say "cloudflared is not installed. Install it, then run ./start.sh --tunnel again:"
+    say "  https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
+    exit 1
+  fi
+  say "Starting a tunnel limited to your own Cloudflare account."
+  say "Run this from a second terminal, and share only with people you invite:"
+  say "  cloudflared tunnel --url ${URL}"
+  say ""
+fi
+
+if [ "$HOST" != "127.0.0.1" ]; then
+  say "IMPORTANT: this app has no login screen."
+  say "Anyone who can reach ${URL} can read your decks and use the saved AI key."
+  say "Share only on a network you trust, and stop the app when finished."
+  say ""
+fi
+
+exec uv run uvicorn app.main:app --host "$HOST" --port "$PORT"
