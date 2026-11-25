@@ -138,7 +138,9 @@
         <div class="study-start">
           <label>Deck <select id="studyDeck"></select></label>
           <button id="startStudy" class="primary">Start session</button>
+          <button id="reviewAll" class="ghost" title="Review every card in the deck, ignoring the daily limit on new cards">Review whole deck again</button>
         </div>
+        <p class="hint study-caveat">“Review whole deck again” ignores the daily limit and shows every card, including ones not due yet — useful for a final pass. Grading still updates the schedule.</p>
         <p id="studyStatus" class="status" role="status"></p>
       </div>
 
@@ -161,6 +163,7 @@
             <div class="fc-face fc-back">
               <p id="fcAnswer"></p>
               <div id="fcSource" class="fc-source"></div>
+              <button id="flipBack" class="fc-flip-back hidden" type="button">← Back to question</button>
             </div>
           </div>
         </div>

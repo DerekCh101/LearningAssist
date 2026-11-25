@@ -58,7 +58,9 @@ function respond(path) {
       enable_ocr: false,
     };
   if (path === "/api/decks/d1") return { deck: DECKS[0], pages: [], cards: CARDS, stats: DECKS[0].stats };
-  if (path === "/api/decks/d1/study") return { cards: CARDS, stats: DECKS[0].stats };
+  if (path === "/api/decks/d1/study") return { cards: CARDS, stats: DECKS[0].stats, uncapped: false };
+  if (path === "/api/decks/d1/study?all_cards=true")
+    return { cards: CARDS, stats: DECKS[0].stats, uncapped: true };
   if (path.endsWith("/review"))
     return { state: { repetitions: 1 }, stats: { cards: 2, reviewed: 1, due: 1, leeches: 0 } };
   return {};
@@ -124,10 +126,26 @@ await tick();
 await tick();
 const fc = window.document.getElementById("flashcard");
 check("study area shown", !window.document.getElementById("studyArea").classList.contains("hidden"));
+check(
+  "review-whole-deck control present",
+  !!window.document.getElementById("reviewAll")
+);
 check("question shown", window.document.getElementById("fcQuestion").textContent.includes("classifier"));
 check("answer hidden before reveal", !fc.classList.contains("flipped"));
 fc.click();
 check("answer revealed on click", fc.classList.contains("flipped"));
+check(
+  "back-to-question button offered",
+  !window.document.getElementById("flipBack").classList.contains("hidden")
+);
+window.document.getElementById("flipBack").click();
+check("can flip back to the question", !fc.classList.contains("flipped"));
+check(
+  "grade buttons hidden while flipped back",
+  window.document.getElementById("gradeRow").classList.contains("hidden")
+);
+fc.click();
+check("can flip forward again", fc.classList.contains("flipped"));
 check(
   "grade buttons shown",
   !window.document.getElementById("gradeRow").classList.contains("hidden")

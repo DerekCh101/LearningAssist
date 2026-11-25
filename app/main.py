@@ -216,6 +216,8 @@ async def create_deck(
                 "page_no": p.page_no,
                 "quality": quality,
                 "chars": len(p.text),
+                # The whole page, so the review panel can expand to show it all.
+                "text": p.text,
                 "preview": p.text[:280],
                 "meta": p.meta,
             }
@@ -303,7 +305,8 @@ def get_deck(deck_id: str, status: str | None = None, page: int | None = None) -
             "page_no": p["page_no"],
             "quality": p["quality"],
             "chars": len(p["text"]),
-            "preview": p["text"][:200],
+            "text": p["text"],
+            "preview": p["text"][:280],
             "cards": counts.get(p["page_no"], 0),
         }
         for p in db.list_pages(deck_id)
@@ -435,11 +438,32 @@ def explain_card(card_id: str) -> dict[str, Any]:
 # Study
 # ---------------------------------------------------------------------------
 @app.get("/api/decks/{deck_id}/study")
-def study_queue(deck_id: str) -> dict[str, Any]:
+def study_queue(deck_id: str, all_cards: bool = False) -> dict[str, Any]:
+    """The due queue for a session.
+
+    `new_limit` caps how many never-seen cards appear at once so a first session
+    stays short. `all_cards=true` is the learner explicitly asking to review the
+    deck again without that cap: every card in the deck is returned, including
+    ones not due yet, so a deck can be drilled repeatedly. Nothing is written to
+    the schedule until a grade is submitted.
+    """
     if not db.get_deck(deck_id):
         raise HTTPException(404, "Deck not found.")
+    if all_cards:
+        cards = db.all_study_cards(deck_id)
+        return {
+            "cards": cards,
+            "stats": db.deck_stats(deck_id),
+            "uncapped": True,
+            "due": len(db.due_cards(deck_id, new_limit=settings.daily_new_card_limit)),
+        }
     cards = db.due_cards(deck_id, new_limit=settings.daily_new_card_limit)
-    return {"cards": cards, "stats": db.deck_stats(deck_id)}
+    return {
+        "cards": cards,
+        "stats": db.deck_stats(deck_id),
+        "uncapped": False,
+        "new_limit": settings.daily_new_card_limit,
+    }
 
 
 @app.post("/api/decks/{deck_id}/cards/bulk")

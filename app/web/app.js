@@ -189,18 +189,33 @@ async function uploadDeck() {
 
 function renderPages(pages) {
   const label = { good: "readable", sparse: "thin text", empty: "no text" };
-  $("#pageList").innerHTML = pages
-    .map(
-      (p) => `
-      <div class="page-item">
+  const list = $("#pageList");
+  list.classList.remove("expanded");
+  list.innerHTML = pages
+    .map((p) => {
+      const full = p.text || p.preview || "";
+      // Only offer expansion when there is more text than the preview shows.
+      const canExpand = full.length > 320;
+      return `
+      <div class="page-item${canExpand ? " collapsed" : ""}" data-page="${p.page_no}">
         <div class="page-head">
           <span>Page ${p.page_no}</span>
           <span><span class="badge ${esc(p.quality)}">${esc(label[p.quality] || p.quality)}</span> · ${p.chars} characters</span>
         </div>
-        <div class="page-preview">${esc(p.preview) || "<em>(no readable text)</em>"}</div>
-      </div>`
-    )
+        <div class="page-preview">${esc(full) || "<em>(no readable text)</em>"}</div>
+        ${canExpand ? `<button class="page-expand" type="button">Show full text</button>` : ""}
+      </div>`;
+    })
     .join("");
+
+  list.querySelectorAll(".page-expand").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = btn.closest(".page-item");
+      const open = item.classList.toggle("collapsed") === false;
+      btn.textContent = open ? "Show less" : "Show full text";
+      list.classList.toggle("expanded", !!list.querySelector(".page-item:not(.collapsed)"));
+    });
+  });
 }
 
 async function generateCards() {
@@ -527,12 +542,17 @@ async function loadStudyDeckOptions(selectId = null) {
 }
 
 function initStudy() {
-  $("#startStudy").addEventListener("click", startStudy);
-  $("#flashcard").addEventListener("click", revealCard);
+  $("#startStudy").addEventListener("click", () => startStudy(false));
+  $("#reviewAll").addEventListener("click", () => startStudy(true));
+  $("#flashcard").addEventListener("click", toggleCard);
+  $("#flipBack").addEventListener("click", (e) => {
+    e.stopPropagation();
+    revealCard(false);
+  });
   $("#flashcard").addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      revealCard();
+      toggleCard();
     }
   });
   $$("#gradeRow .grade").forEach((btn) =>
@@ -542,7 +562,14 @@ function initStudy() {
     })
   );
   document.addEventListener("keydown", (e) => {
-    if (!state.revealed || !state.current) return;
+    if (!state.current) return;
+    // Space flips the card either way, so you can look at the question again.
+    if (e.key === " " && !e.target.closest("input, textarea, select")) {
+      e.preventDefault();
+      toggleCard();
+      return;
+    }
+    if (!state.revealed) return;
     const active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.isContentEditable)) return;
     const map = { 1: "again", 2: "hard", 3: "good", 4: "easy" };
@@ -550,26 +577,47 @@ function initStudy() {
   });
 }
 
-async function startStudy() {
+async function startStudy(reviewAll = false) {
   const deckId = $("#studyDeck").value;
   if (!deckId) {
     setStatus($("#studyStatus"), "There are no decks to study yet.", "error");
     return;
   }
+  if (reviewAll) {
+    const ok = confirm(
+      "Review the whole deck again?\n\n" +
+        "This ignores the daily limit on new cards and shows every card, " +
+        "including ones that are not due yet. Grading still updates each card’s schedule."
+    );
+    if (!ok) return;
+  }
   try {
-    const data = await api(`/api/decks/${deckId}/study`);
+    const data = await api(`/api/decks/${deckId}/study${reviewAll ? "?all_cards=true" : ""}`);
     state.queue = data.cards;
     state.deckId = deckId;
     state.sessionTotal = data.cards.length;
+    state.uncapped = !!data.uncapped;
     $("#studyArea").classList.remove("hidden");
     if (!state.queue.length) {
-      setStatus($("#studyStatus"), "Nothing is due right now. Come back later — spacing out practice is the point!", "ok");
+      setStatus(
+        $("#studyStatus"),
+        reviewAll
+          ? "This deck has no cards you’ve accepted yet. Trust some cards first, then try again."
+          : "Nothing is due right now. Use “Review whole deck again” for an extra pass, or come back later — spacing out practice is the point!",
+        "ok"
+      );
       $("#flashcard").classList.add("hidden");
       $("#gradeRow").classList.add("hidden");
       $("#revealPrompt").classList.add("hidden");
       return;
     }
-    setStatus($("#studyStatus"), "");
+    setStatus(
+      $("#studyStatus"),
+      reviewAll
+        ? "Reviewing the whole deck — this session ignores the daily new-card limit."
+        : "",
+      reviewAll ? "ok" : ""
+    );
     $("#flashcard").classList.remove("hidden");
     $("#revealPrompt").classList.remove("hidden");
     showNextCard();
@@ -590,6 +638,7 @@ function showNextCard() {
   state.revealed = false;
   state.current = null;
   $("#flashcard").classList.remove("flipped");
+  $("#flipBack").classList.add("hidden");
   $("#gradeRow").classList.add("hidden");
   $("#revealPrompt").classList.remove("hidden");
   updateProgress();
@@ -600,6 +649,8 @@ function showNextCard() {
     $("#fcKind").textContent = "finished";
     $("#fcSource").textContent = "";
     $("#flashcard").classList.remove("flipped");
+    $("#flipBack").classList.add("hidden");
+    state.revealed = false;
     $("#revealPrompt").classList.add("hidden");
     $("#studyProgress").textContent = "All done";
     $("#studyBar").style.width = "100%";
@@ -611,20 +662,45 @@ function showNextCard() {
   $("#fcKind").textContent = card.kind;
   $("#fcQuestion").textContent = card.question;
   $("#fcAnswer").textContent = card.answer;
-  $("#fcSource").textContent = `From page ${card.page_no}${card.source_text ? "\n" + card.source_text.slice(0, 400) : ""}`;
+  $("#fcSource").textContent = `From page ${card.page_no}${card.source_text ? "\n" + card.source_text.slice(0, 1500) : ""}`;
+  // Long answers scroll inside the card instead of overflowing it.
+  fitScroll($("#fcAnswer"), 3.2);
+  fitScroll($("#fcSource"), 2.6);
   // New cards are capped per session, so say when this session is a subset.
   const newCards = state.queue.filter((c) => !c.repetitions).length;
-  $("#studyStats").textContent = newCards
-    ? `${state.queue.length} in this session · ${newCards} new (daily limit)`
-    : `${state.queue.length} in this session`;
+  if (state.uncapped) {
+    $("#studyStats").textContent = `${state.queue.length} in this session · whole deck, limit off`;
+  } else {
+    $("#studyStats").textContent = newCards
+      ? `${state.queue.length} in this session · ${newCards} new (daily limit)`
+      : `${state.queue.length} in this session`;
+  }
 }
 
-function revealCard() {
-  if (state.revealed || !state.current) return;
-  state.revealed = true;
-  $("#flashcard").classList.add("flipped");
-  $("#gradeRow").classList.remove("hidden");
-  $("#revealPrompt").classList.add("hidden");
+function revealCard(show = true) {
+  if (!state.current) return;
+  state.revealed = show;
+  $("#flashcard").classList.toggle("flipped", show);
+  $("#gradeRow").classList.toggle("hidden", !show);
+  $("#revealPrompt").classList.toggle("hidden", show);
+  // Once the answer is graded this card is gone, so flipping back is pointless.
+  $("#flipBack").classList.toggle("hidden", !show);
+  $("#revealPrompt").textContent = "Click the card, or press Space, to see the answer";
+}
+
+/** Add a scroll hint to an element only when its content actually overflows. */
+function fitScroll(el, maxEm) {
+  if (!el) return;
+  const limit = maxEm * parseFloat(getComputedStyle(el).fontSize || "16");
+  el.style.maxHeight = `${limit}px`;
+  el.classList.toggle("scrollable", el.scrollHeight > limit + 2);
+}
+
+function toggleCard() {
+  if (!state.current) return;
+  // A finished session has nothing left to flip.
+  if ($("#studyProgress").textContent === "All done") return;
+  revealCard(!state.revealed);
 }
 
 async function gradeCard(grade) {

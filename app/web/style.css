@@ -301,9 +301,11 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
 /* ---------- page list ---------- */
 .page-list {
   display: flex; flex-direction: column; gap: 0.55rem;
-  margin: 0.7rem 0 0.2rem; max-height: 340px; overflow: auto;
+  margin: 0.7rem 0 0.2rem; max-height: 62vh; overflow: auto;
   padding-right: 0.25rem;
 }
+/* Once one page is expanded, let the list grow instead of squeezing it. */
+.page-list.expanded { max-height: 78vh; }
 .page-item {
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 0.65rem 0.8rem; background: var(--panel-2);
@@ -313,11 +315,21 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
   font-size: 0.74rem; color: var(--muted); font-weight: 650;
 }
 .page-preview {
-  font-size: 0.82rem; margin-top: 0.3rem; color: var(--text-2);
-  white-space: pre-wrap; max-height: 5.2em; overflow: hidden;
+  font-size: 0.86rem; margin-top: 0.35rem; color: var(--text-2);
+  white-space: pre-wrap; max-height: 16em; overflow: auto;
+  line-height: 1.45; scrollbar-width: thin;
+}
+.page-item.collapsed .page-preview {
+  max-height: 3.6em; overflow: hidden;
   -webkit-mask-image: linear-gradient(#000 70%, transparent);
   mask-image: linear-gradient(#000 70%, transparent);
 }
+.page-expand {
+  margin-top: 0.45rem; font: inherit; font-size: 0.74rem; font-weight: 650;
+  cursor: pointer; color: var(--accent); background: none;
+  border: 0; border-bottom: 1px dotted currentColor; padding: 0;
+}
+.page-expand:hover { color: var(--text); }
 
 /* ---------- report ---------- */
 .report-grid {
@@ -409,7 +421,8 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
 .deck-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-top: 0.35rem; }
 
 /* ---------- study ---------- */
-.study-start { display: grid; grid-template-columns: 1fr auto; gap: 0.8rem; align-items: end; }
+.study-start { display: grid; grid-template-columns: 1fr auto auto; gap: 0.8rem; align-items: end; }
+.study-caveat { margin: 0.6rem 0 0.2rem; font-size: 0.78rem; line-height: 1.4; max-width: 62ch; }
 .study-meta {
   display: flex; justify-content: space-between;
   color: var(--muted); font-size: 0.8rem; margin-bottom: 0.55rem; font-weight: 600;
@@ -453,6 +466,21 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
   transform: rotateY(180deg);
 }
 .fc-face p { font-size: clamp(1.05rem, 2.4vw, 1.28rem); line-height: 1.45; margin: 0; font-weight: 550; }
+/* Long questions/answers scroll inside the card rather than spilling out of it. */
+.fc-face { overflow: auto; overscroll-behavior: contain; }
+.fc-back { justify-content: flex-start; padding-top: 1.6rem; padding-bottom: 2.6rem; }
+#fcAnswer {
+  max-height: 46%; overflow-y: auto; width: 100%; padding-right: 0.35rem;
+  scrollbar-width: thin;
+}
+.fc-source { width: 100%; max-height: 38%; }
+.fc-flip-back {
+  position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%);
+  font: inherit; font-size: 0.74rem; font-weight: 650; cursor: pointer;
+  color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 999px; padding: 0.3rem 0.85rem;
+}
+.fc-flip-back:hover { color: var(--text); border-color: var(--accent); }
 .fc-label {
   position: absolute; top: 0.85rem; left: 1rem;
   font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase;

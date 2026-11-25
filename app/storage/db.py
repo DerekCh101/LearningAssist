@@ -270,13 +270,39 @@ class Database:
             ).fetchall()
             cards = [self._card_row(dict(r)) for r in rows]
 
-            if new_limit is not None:
-                # New cards (never reviewed) are capped per session; reviewed ones pass.
+            # New cards (never reviewed) are capped per session; reviewed ones pass.
+            # A limit of 0 used to return an empty queue with no explanation, so
+            # treat it as "no cap" rather than silently showing nothing.
+            if new_limit is not None and new_limit > 0:
                 new_cards = [c for c in cards if c["repetitions"] == 0]
                 seen = [c for c in cards if c["repetitions"] > 0]
                 cards = seen + new_cards[:new_limit]
                 cards.sort(key=lambda c: (c["due_at"], c["page_no"]))
             return cards
+
+    def all_study_cards(self, deck_id: str, now: float | None = None) -> list[dict[str, Any]]:
+        """Every accepted card in a deck, whether due or not.
+
+        Used when the learner asks to review a deck again without the per-session
+        cap on new cards. Ordered so that cards which are overdue come first,
+        then unseen cards, then cards scheduled for the future.
+        """
+        now = time.time() if now is None else now
+        with self.connect() as conn:
+            rows = conn.execute(
+                """SELECT c.*, COALESCE(r.due_at, 0) AS due_at,
+                          COALESCE(r.repetitions, 0) AS repetitions,
+                          COALESCE(r.lapses, 0) AS lapses
+                   FROM cards c LEFT JOIN reviews r ON r.card_id = c.id
+                   WHERE c.deck_id=? AND c.status='accepted'
+                   ORDER BY
+                     CASE WHEN COALESCE(r.repetitions, 0) = 0 THEN 1
+                          WHEN COALESCE(r.due_at, 0) <= ? THEN 0
+                          ELSE 2 END,
+                     COALESCE(r.due_at, 0), c.page_no""",
+                (deck_id, now),
+            ).fetchall()
+            return [self._card_row(dict(r)) for r in rows]
 
     def bulk_update_status(self, deck_id: str, from_status: str, to_status: str) -> int:
         with self.connect() as conn:
