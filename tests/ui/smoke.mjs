@@ -50,6 +50,18 @@ const CARDS = [
     similarity: 0.9,
     meta: {},
   },
+  {
+    id: "c2",
+    deck_id: "d1",
+    page_no: 2,
+    question: "What is regression?",
+    answer: "A model that predicts a number.",
+    kind: "definition",
+    status: "accepted",
+    source_text: "Regression predicts a continuous number.",
+    similarity: 0.88,
+    meta: {},
+  },
 ];
 
 function respond(path) {
@@ -175,12 +187,52 @@ check(
   "grade buttons shown",
   !window.document.getElementById("gradeRow").classList.contains("hidden")
 );
+const prevBtn = window.document.getElementById("prevCard");
+const nextBtn = window.document.getElementById("nextCard");
+check("prev disabled on the first card", prevBtn.disabled);
+check("next enabled with two cards", !nextBtn.disabled);
+check(
+  "position indicator shown",
+  window.document.getElementById("studyPosition").textContent.trim() === "1 / 2",
+  window.document.getElementById("studyPosition").textContent
+);
+
+nextBtn.click();
+check(
+  "next moves to the second card",
+  window.document.getElementById("studyPosition").textContent.trim() === "2 / 2"
+);
+check("prev becomes enabled", !prevBtn.disabled);
+check("next disabled on the last card", nextBtn.disabled);
+check("answer hidden again after navigation", !fc.classList.contains("flipped"));
+
+prevBtn.click();
+check(
+  "prev returns to the first card",
+  window.document.getElementById("studyPosition").textContent.trim() === "1 / 2"
+);
+
+// Grade both cards: the session should finish on the second grade.
+fc.click();
 window.document.querySelector('[data-grade="good"]').click();
 await tick();
 await tick();
 check(
-  "session ends after last card",
+  "grading advances to the next card",
+  window.document.getElementById("studyPosition").textContent.trim() === "2 / 2"
+);
+fc.click();
+window.document.querySelector('[data-grade="good"]').click();
+await tick();
+await tick();
+check(
+  "session ends after the last card",
   window.document.getElementById("fcQuestion").textContent.includes("complete")
+);
+prevBtn.click();
+check(
+  "can still look back after finishing",
+  window.document.getElementById("studyPosition").textContent.trim() === "2 / 2"
 );
 
 if (failures) {

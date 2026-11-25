@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d12" />
   <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/style.css?v=5" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -170,6 +170,12 @@
 
         <p id="revealPrompt" class="reveal-prompt">Click the card to see the answer</p>
 
+        <div class="card-nav" role="group" aria-label="Move between cards">
+          <button id="prevCard" class="ghost" type="button">← Prev</button>
+          <span id="studyPosition" class="card-position" aria-live="polite"></span>
+          <button id="nextCard" class="ghost" type="button">Next →</button>
+        </div>
+
         <div class="grade-row hidden" id="gradeRow">
           <button data-grade="again" class="grade again">Again <small>soon <kbd>1</kbd></small></button>
           <button data-grade="hard" class="grade hard">Hard <small><kbd>2</kbd></small></button>
@@ -206,6 +212,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=5"></script>
 </body>
 </html>

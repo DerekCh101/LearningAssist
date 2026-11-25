@@ -13,6 +13,9 @@ const state = {
   sessionTotal: 0,
   current: null,
   revealed: false,
+  // Session order, and where the learner is in it.
+  session: [],
+  index: 0,
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -574,8 +577,16 @@ function initStudy() {
       gradeCard(btn.dataset.grade);
     })
   );
+  $("#prevCard").addEventListener("click", goPrev);
+  $("#nextCard").addEventListener("click", goNext);
   document.addEventListener("keydown", (e) => {
     if (!state.current) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      if (e.key === "ArrowLeft") goPrev();
+      else goNext();
+      return;
+    }
     // Space flips the card either way, so you can look at the question again.
     if (e.key === " " && !e.target.closest("input, textarea, select")) {
       e.preventDefault();
@@ -606,7 +617,9 @@ async function startStudy(reviewAll = false) {
   }
   try {
     const data = await api(`/api/decks/${deckId}/study${reviewAll ? "?all_cards=true" : ""}`);
-    state.queue = data.cards;
+    state.queue = data.cards.slice();
+    state.session = data.cards.slice();
+    state.index = 0;
     state.deckId = deckId;
     state.sessionTotal = data.cards.length;
     state.uncapped = !!data.uncapped;
@@ -640,45 +653,56 @@ async function startStudy(reviewAll = false) {
     );
     $("#flashcard").classList.remove("hidden");
     $("#revealPrompt").classList.remove("hidden");
-    showNextCard();
+    showIndex(0);
   } catch (err) {
     setStatus($("#studyStatus"), friendlyError(err.message), "error");
   }
 }
 
 function updateProgress() {
-  const done = state.sessionTotal - state.queue.length;
-  const pct = state.sessionTotal ? (done / state.sessionTotal) * 100 : 0;
+  const total = state.sessionTotal;
+  const graded = state.session.filter((c) => c.graded).length;
+  const pct = total ? (graded / total) * 100 : 0;
   $("#studyProgress").textContent =
-    state.sessionTotal > 0 ? `Card ${Math.min(done + 1, state.sessionTotal)} of ${state.sessionTotal}` : "";
+    total > 0 && state.index < total
+      ? `Card ${state.index + 1} of ${total}`
+      : total > 0
+        ? "All done"
+        : "";
   $("#studyBar").style.width = `${pct}%`;
+  updateNav();
 }
 
-function showNextCard() {
+/** Enable/disable Prev and Next and show where the learner is. */
+function updateNav() {
+  if (!state.current) return;
+  $("#prevCard").disabled = state.index <= 0;
+  $("#nextCard").disabled = state.index >= state.sessionTotal - 1;
+  $("#studyPosition").textContent =
+    state.sessionTotal > 0 ? `${state.index + 1} / ${state.sessionTotal}` : "";
+}
+
+function renderCard() {
   state.revealed = false;
-  state.current = null;
   $("#flashcard").classList.remove("flipped");
   $("#flipBack").classList.add("hidden");
   $("#gradeRow").classList.add("hidden");
   $("#revealPrompt").classList.remove("hidden");
+  $("#revealPrompt").textContent = "Click the card, or press Space, to see the answer";
   updateProgress();
 
-  if (!state.queue.length) {
+  if (!state.current) {
     $("#fcQuestion").textContent = "Session complete 🎉";
     $("#fcAnswer").textContent = "You reviewed every card that was due. Well done.";
     $("#fcKind").textContent = "finished";
     $("#fcSource").textContent = "";
-    $("#flashcard").classList.remove("flipped");
-    $("#flipBack").classList.add("hidden");
-    state.revealed = false;
     $("#revealPrompt").classList.add("hidden");
-    $("#studyProgress").textContent = "All done";
-    $("#studyBar").style.width = "100%";
+    $("#nextCard").disabled = true;
+    $("#prevCard").disabled = state.sessionTotal === 0;
     return;
   }
 
-  const card = state.queue[0];
-  state.current = card;
+  const card = state.current;
   $("#fcKind").textContent = card.kind;
   $("#fcQuestion").textContent = card.question;
   $("#fcAnswer").textContent = card.answer;
@@ -686,15 +710,34 @@ function showNextCard() {
   // Long answers scroll inside the card instead of overflowing it.
   fitScroll($("#fcAnswer"), 3.2);
   fitScroll($("#fcSource"), 2.6);
-  // New cards are capped per session, so say when this session is a subset.
-  const newCards = state.queue.filter((c) => !c.repetitions).length;
-  if (state.uncapped) {
-    $("#studyStats").textContent = `${state.queue.length} in this session · whole deck, limit off`;
-  } else {
-    $("#studyStats").textContent = newCards
-      ? `${state.queue.length} in this session · ${newCards} new (daily limit)`
-      : `${state.queue.length} in this session`;
-  }
+}
+
+/** Show the card at `index`, or the finished state past the end. */
+function showIndex(index) {
+  state.index = Math.max(0, Math.min(index, state.sessionTotal));
+  state.current = state.session.length > state.index ? state.session[state.index] : null;
+  renderCard();
+  updateStudyStats();
+}
+
+function updateStudyStats() {
+  const remaining = state.session.filter((c) => !c.graded).length;
+  const newCards = state.session.filter((c) => !c.graded && !c.repetitions).length;
+  const parts = [`${remaining} left in this session`];
+  if (newCards) parts.push(`${newCards} new`);
+  if (state.uncapped) parts.push("whole deck, limit off");
+  $("#studyStats").textContent = parts.join(" · ");
+}
+
+function goPrev() {
+  if (state.index <= 0) return;
+  showIndex(state.index - 1);
+}
+
+function goNext() {
+  if (state.index >= state.sessionTotal - 1 && !state.current) return;
+  // Stepping past the last card ends the session.
+  showIndex(state.index + 1);
 }
 
 function revealCard(show = true) {
@@ -718,8 +761,6 @@ function fitScroll(el, maxEm) {
 
 function toggleCard() {
   if (!state.current) return;
-  // A finished session has nothing left to flip.
-  if ($("#studyProgress").textContent === "All done") return;
   revealCard(!state.revealed);
 }
 
@@ -731,12 +772,19 @@ async function gradeCard(grade) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ grade }),
     });
-    // `data.stats.due` counts the whole deck; this session holds at most the
-    // daily new-card limit, so label it rather than leave two numbers that
-    // appear to disagree.
-    $("#studyStats").textContent = `${data.stats.due} still due in the deck`;
-    state.queue.shift();
-    showNextCard();
+    const graded = state.current;
+    graded.graded = true;
+    graded.next_due = data.stats.due;
+    const wasLast = state.index >= state.sessionTotal - 1;
+    if (wasLast) {
+      // Finished: show the completion state but keep the cards reviewable.
+      state.current = null;
+      state.index = state.sessionTotal;
+      renderCard();
+    } else {
+      showIndex(state.index + 1);
+    }
+    updateStudyStats();
   } catch (err) {
     toast(friendlyError(err.message), "error");
   }
