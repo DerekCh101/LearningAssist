@@ -105,11 +105,14 @@ uv run pytest
 
 | Document | Who it is for |
 |---|---|
-| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Anyone — plain-English explanation of the idea, the three methods, the checking machinery, and the measured improvement loop. No coding assumed. |
+| [`docs/README.md`](docs/README.md) | **Start here** — a map of which document answers which question, and where each project deliverable draws from. |
+| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Anyone — plain-English explanation of the idea, the three methods, the checking machinery, **the formulas (Section 6)**, and the measured improvement loop. No coding assumed. |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Students using the app: upload, review, study, export, troubleshooting. |
-| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | A three-minute shot list for recording a demo, with measured timings and honest caveats. |
-| [`docs/FEEDBACK_LOOP.md`](docs/FEEDBACK_LOOP.md) | The evidence: before/after results on two real lecture decks. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Developers: data flow, trust boundaries, degradation paths. |
+| [`docs/PRESENTATION_SCRIPT.md`](docs/PRESENTATION_SCRIPT.md) | The 12–15 minute video, split into four parts with a running clock and handover lines. |
+| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The short three-minute screen recording of the live demo segment. |
+| [`docs/FEEDBACK_LOOP.md`](docs/FEEDBACK_LOOP.md) | The evidence: before/after results on two real lecture decks, plus the negative control. |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Developers: data flow, a formula summary, trust boundaries, degradation paths. |
+| `slides/LearningAssist.pptx` | The presentation deck (22 slides), rebuilt with `uv run python scripts/make_slides.py`. |
 
 ## Privacy & security
 
@@ -120,6 +123,12 @@ and threat-model notes.
 - No accounts, no sync, no telemetry.
 - The only outbound traffic is the optional LLM call. Use a local model to keep
   everything on-device.
+- The AI service address, model and key come only from `.env` at startup. The
+  Settings page is read-only and the endpoint refuses changes (403), so a link
+  shared with someone else cannot redirect your key.
+- The app binds to `127.0.0.1` by default. Sharing (`./start.sh --tunnel`, or any
+  non-localhost `HOST`) switches on a shared-password gate, a login throttle and
+  a per-hour generation cap.
 
 ## Out of scope
 
