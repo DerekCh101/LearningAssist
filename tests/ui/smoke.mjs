@@ -195,6 +195,26 @@ check("question shown", window.document.getElementById("fcQuestion").textContent
 check("answer hidden before reveal", !fc.classList.contains("flipped"));
 fc.click();
 check("answer revealed on click", fc.classList.contains("flipped"));
+// The quoted page text must be the full text, not a clipped slice.
+check(
+  "full page text is quoted on the card",
+  window.document.getElementById("fcSourceText").textContent.includes(
+    "A classifier assigns inputs to discrete labels."
+  )
+);
+check(
+  "setup panel collapses while studying",
+  window.document.getElementById("studySetup").classList.contains("setup-collapsed")
+);
+check("card starts in normal height", !fc.classList.contains("reading"));
+window.document.getElementById("fcSourceMore").click();
+check("show-more grows the card", fc.classList.contains("reading"));
+check("still on the answer side after growing", fc.classList.contains("flipped"));
+window.document.getElementById("fcSourceMore").click();
+check(
+  "show-more toggles back and keeps the face",
+  !fc.classList.contains("reading") && fc.classList.contains("flipped")
+);
 check(
   "back-to-question button offered",
   !window.document.getElementById("flipBack").classList.contains("hidden")
@@ -206,8 +226,7 @@ check(
   window.document.getElementById("gradeRow").classList.contains("hidden")
 );
 fc.click();
-check("can flip forward again", fc.classList.contains("flipped"));
-check(
+check("can flip forward again", fc.classList.contains("flipped"));check(
   "grade buttons shown",
   !window.document.getElementById("gradeRow").classList.contains("hidden")
 );

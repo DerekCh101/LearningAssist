@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d12" />
   <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css?v=7" />
+  <link rel="stylesheet" href="/static/style.css?v=12" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -142,7 +142,7 @@
 
     <!-- ================= STUDY ================= -->
     <section id="view-study" role="tabpanel" aria-labelledby="tab-study" class="view">
-      <div class="card-panel">
+      <div class="card-panel" id="studySetup">
         <h3 class="panel-title">Study</h3>
         <p class="hint">Only cards that are “due” are shown, so you revisit what you’re about to forget.</p>
         <div class="study-start">
@@ -172,7 +172,8 @@
             </div>
             <div class="fc-face fc-back">
               <p id="fcAnswer"></p>
-              <div id="fcSource" class="fc-source"></div>
+              <div id="fcSource" class="fc-source"><div id="fcSourceText" class="fc-source-text"></div></div>
+              <button id="fcSourceMore" class="fc-source-more" type="button" hidden>Show more of this page</button>
               <button id="flipBack" class="fc-flip-back hidden" type="button">← Back to question</button>
             </div>
           </div>
@@ -222,6 +223,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>

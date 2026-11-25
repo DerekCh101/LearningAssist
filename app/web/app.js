@@ -13,6 +13,8 @@ const state = {
   sessionTotal: 0,
   current: null,
   revealed: false,
+  // Card height mode: false = normal card, true = expanded page reading.
+  cardExpanded: false,
   // Session order, and where the learner is in it.
   session: [],
   index: 0,
@@ -682,8 +684,34 @@ async function loadStudyDeckOptions(selectId = null) {
 
 function initStudy() {
   $("#startStudy").addEventListener("click", () => startStudy(false));
+  // Changing deck mid-session brings the setup panel back so you can start again.
+  $("#studyDeck").addEventListener("change", () => {
+    $("#studySetup")?.classList.remove("setup-collapsed");
+    $("#studySetup")?.classList.remove("setup-collapsed");
+    $("#flashcard")?.classList.remove("reading");
+    state.cardExpanded = false;
+  });
   $("#reviewAll").addEventListener("click", () => startStudy(true));
   $("#flashcard").addEventListener("click", toggleCard);
+  $("#fcSourceMore").addEventListener("click", (e) => {
+    e.stopPropagation();
+    // Toggling only changes the card's height; the face you are on stays put.
+    state.cardExpanded = !state.cardExpanded;
+    const card = $("#flashcard");
+    if (state.cardExpanded) {
+      // Tall enough to fill the window without pushing the card, or the grade
+      // buttons under it, off-screen.
+      const top = card.getBoundingClientRect().top;
+      const grade = $("#gradeRow");
+      const gradeSpace = grade && !grade.classList.contains("hidden")
+        ? grade.getBoundingClientRect().height + 16
+        : 16;
+      card.style.setProperty("--reading-top", `${Math.max(120, top)}px`);
+      card.style.setProperty("--grade-space", `${gradeSpace}px`);
+    }
+    card.classList.toggle("reading", state.cardExpanded);
+    layoutSource();
+  });
   $("#flipBack").addEventListener("click", (e) => {
     e.stopPropagation();
     revealCard(false);
@@ -747,6 +775,9 @@ async function startStudy(reviewAll = false) {
     state.sessionTotal = data.cards.length;
     state.uncapped = !!data.uncapped;
     $("#studyArea").classList.remove("hidden");
+    // Studying is the main event: tuck the setup panel away so the card isn't
+    // pushed half a screen down. It comes back when you change decks.
+    $("#studySetup")?.classList.add("setup-collapsed");
     if (!state.queue.length) {
       const picked = $("#studyDeck").selectedOptions[0]?.textContent || "this deck";
       const deckName = picked.split(" — ")[0];
@@ -807,7 +838,8 @@ function updateNav() {
 
 function renderCard() {
   state.revealed = false;
-  $("#flashcard").classList.remove("flipped");
+  state.cardExpanded = false;
+  $("#flashcard").classList.remove("flipped", "reading");
   $("#flipBack").classList.add("hidden");
   $("#gradeRow").classList.add("hidden");
   $("#revealPrompt").classList.remove("hidden");
@@ -818,7 +850,8 @@ function renderCard() {
     $("#fcQuestion").textContent = "Session complete 🎉";
     $("#fcAnswer").textContent = "You reviewed every card that was due. Well done.";
     $("#fcKind").textContent = "finished";
-    $("#fcSource").textContent = "";
+    $("#fcSourceText").textContent = "";
+    $("#fcSourceMore").hidden = true;
     $("#revealPrompt").classList.add("hidden");
     $("#nextCard").disabled = true;
     $("#prevCard").disabled = state.sessionTotal === 0;
@@ -829,10 +862,27 @@ function renderCard() {
   $("#fcKind").textContent = card.kind;
   $("#fcQuestion").textContent = card.question;
   $("#fcAnswer").textContent = card.answer;
-  $("#fcSource").textContent = `From page ${card.page_no}${card.source_text ? "\n" + card.source_text.slice(0, 1500) : ""}`;
+  const source = card.source_text ? `From page ${card.page_no}\n${card.source_text}` : `From page ${card.page_no}`;
+  $("#fcSourceText").textContent = source;
   // Long answers scroll inside the card instead of overflowing it.
   fitScroll($("#fcAnswer"), 3.2);
-  fitScroll($("#fcSource"), 2.6);
+  layoutSource();
+}
+
+/** Size the page-excerpt pane and offer a bigger view when it overflows. */
+function layoutSource() {
+  const pane = $("#fcSource");
+  const more = $("#fcSourceMore");
+  if (!pane || !more) return;
+  pane.scrollTop = 0;
+  // Leave no half-line at the bottom: the panel grows or shrinks to whole lines.
+  const line = parseFloat(getComputedStyle(pane).lineHeight) || 17;
+  const fit = Math.floor(pane.clientHeight / line) * line;
+  if (fit > 0) pane.style.height = state.cardExpanded ? "" : `${fit}px`;
+  const overflowing = pane.scrollHeight > pane.clientHeight + 4;
+  more.hidden = !overflowing;
+  pane.classList.toggle("scrollable", overflowing);
+  more.textContent = state.cardExpanded ? "Back to the card" : "Show more of this page";
 }
 
 /** Show the card at `index`, or the finished state past the end. */

@@ -16,6 +16,7 @@ const dom = new JSDOM(`<html><head><style>${css}</style></head><body>
   <div class="page-item expanded"><button class="page-toggle">x</button><div class="page-preview">t</div></div>
 </div>
 <div class="banner warn"><strong>a</strong><span>b</span></div>
+<div class="flashcard reading"><div class="fc-source"></div></div>
 <div class="unfinished-list"><div class="unfinished-item">x</div></div>
 </body></html>`);
 
@@ -47,6 +48,19 @@ check("expanded preview grows to 60vh", expandedMax.includes("60vh"));
 check("expanded preview scrolls inside", declared(".page-item.expanded .page-preview", "overflow").includes("auto"));
 check("expanded preview drops the fade mask", declared(".page-item.expanded .page-preview", "mask-image").length === 0);
 check("expanded list grows to 82vh", declared(".page-list.expanded", "max-height").includes("82vh"));
+
+// The page-excerpt pane must scale with the card, not sit at a fixed px cap.
+check("excerpt pane is not px-capped", !declared(".fc-source", "max-height").includes("px"));
+check(
+  "excerpt pane flexes to fill the card",
+  declared(".fc-source", "flex").some((v) => /^1 1 0(px)?$/.test(v.trim()))
+);
+check("excerpt pane scrolls", declared(".fc-source", "overflow-y").includes("auto"));
+check("reading mode grows the card", declared(".flashcard.reading", "height").length > 0);
+check(
+  "reading mode stays inside the window",
+  declared(".flashcard.reading", "height").some((v) => v.includes("100vh"))
+);
 
 // No dead rule left behind from the old small "Show full text" link.
 check("old .page-expand rule removed", rules.every(([s]) => s !== ".page-expand"));
