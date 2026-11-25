@@ -204,21 +204,26 @@ function renderPages(pages) {
   list.innerHTML = pages
     .map((p) => {
       const full = p.text || p.preview || "";
-      // The toggle is always there: a short page needs no room, a long one
-      // needs the reader to know the button exists.
       const chars = full.length;
+      // A page that fits the ~4-line excerpt gets no toggle: nothing to reveal.
+      // Measured against the real text, since `chars` can be missing.
+      const brief = chars <= 200;
       return `
-      <div class="page-item collapsed" data-page="${p.page_no}">
+      <div class="page-item ${brief ? "brief" : "collapsed"}" data-page="${p.page_no}">
         <div class="page-head">
           <span>Page ${p.page_no}</span>
           <span><span class="badge ${esc(p.quality)}">${esc(label[p.quality] || p.quality)}</span> · ${chars} characters</span>
         </div>
-        <button class="page-toggle" type="button" aria-expanded="false">
+        <div class="page-preview">${esc(full) || "<em>(no readable text)</em>"}</div>
+        ${
+          brief
+            ? ""
+            : `<button class="page-toggle" type="button" aria-expanded="false">
           <span class="chev">▸</span>
           <span class="toggle-label">Show full text</span>
           <span class="toggle-count">(${chars} characters)</span>
-        </button>
-        <div class="page-preview">${esc(full) || "<em>(no readable text)</em>"}</div>
+        </button>`
+        }
       </div>`;
     })
     .join("");

@@ -48,6 +48,13 @@ const UNFINISHED_DECK = {
       text: LONG_TEXT,
       preview: LONG_TEXT.slice(0, 280),
     },
+    {
+      page_no: 2,
+      quality: "good",
+      chars: 95,
+      text: "Outline\nIntroduction\nSecurity\nPrivacy",
+      preview: "Outline\nIntroduction\nSecurity\nPrivacy",
+    },
   ],
   cards: [],
   stats: { cards: 0, reviewed: 0, due: 0, leeches: 0 },
@@ -267,7 +274,7 @@ await tick();
 check(
   "Continue loads the saved pages",
   !window.document.getElementById("extractResult").classList.contains("hidden") &&
-    window.document.querySelectorAll("#pageList .page-item").length === 1
+    window.document.querySelectorAll("#pageList .page-item").length === 2
 );
 check(
   "Continue restores the saved cards-per-page",
@@ -277,9 +284,25 @@ check(
   "warning says pages saved but no cards",
   window.document.getElementById("noCardsTitle").textContent.includes("no cards yet")
 );
+check(
+  "only the long page gets a toggle",
+  window.document.querySelectorAll("#pageList .page-toggle").length === 1
+);
+check(
+  "the short page is shown in full, untruncated",
+  window.document
+    .querySelector('#pageList .page-item[data-page="2"]')
+    .classList.contains("brief")
+);
 const toggle = window.document.querySelector("#pageList .page-toggle");
-check("full-text toggle is always rendered", !!toggle);
+check("full-text toggle is rendered for long pages", !!toggle);
 const item = toggle.closest(".page-item");
+check(
+  "toggle sits below the excerpt, not above it",
+  item.lastElementChild === toggle &&
+    item.querySelector(".page-preview").compareDocumentPosition(toggle) ===
+      window.Node.DOCUMENT_POSITION_FOLLOWING
+);
 check("page starts collapsed", item.classList.contains("collapsed"));
 toggle.click();
 check("toggle expands the page", item.classList.contains("expanded"));

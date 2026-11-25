@@ -32,9 +32,11 @@ function check(name, cond) {
   if (!cond) failures += 1;
 }
 
-// The toggle must be a full-width strip, not a small underlined word.
-check("toggle is full width", declared(".page-toggle", "width").includes("100%"));
-check("toggle is visually a button", declared(".page-toggle", "border-style").includes("dashed"));
+// The toggle is deliberately quiet: an inline text link, not a bar.
+check("toggle is inline, not full width", !declared(".page-toggle", "width").includes("100%"));
+check("toggle reads as a link", declared(".page-toggle", "border-bottom-style").includes("dotted"));
+check("toggle has no filled background", declared(".page-toggle", "background").includes("none"));
+check("toggle is muted until hovered", declared(".page-toggle", "color").includes("var(--muted)"));
 
 // Collapsed pages are clipped to a few lines...
 check("collapsed preview is clipped", declared(".page-item.collapsed .page-preview", "max-height").includes("4.5em"));
