@@ -532,10 +532,23 @@ async function loadStudyDeckOptions(selectId = null) {
       select.innerHTML = `<option value="">No decks yet</option>`;
       return;
     }
+    // Decks with no cards cannot be studied. Listing them here made the default
+    // selection an empty deck, so "nothing is due" looked like a bug. Show them
+    // as disabled (so they stay findable) and prefer the first deck with cards.
+    const usable = decks.filter((d) => d.card_count > 0);
     select.innerHTML = decks
-      .map((d) => `<option value="${d.id}">${esc(d.name)} — ${d.stats.due} due</option>`)
+      .map((d) => {
+        const due = d.stats.due;
+        const label =
+          d.card_count === 0
+            ? `${esc(d.name)} — no cards yet`
+            : `${esc(d.name)} — ${due} due · ${d.card_count} cards`;
+        return `<option value="${d.id}"${d.card_count === 0 ? " disabled" : ""}>${label}</option>`;
+      })
       .join("");
-    if (selectId) select.value = selectId;
+    if (selectId && decks.some((d) => d.id === selectId)) select.value = selectId;
+    else if (usable.length) select.value = usable[0].id;
+    else select.innerHTML = `<option value="">No decks with cards yet — make some on the Create tab</option>`;
   } catch (err) {
     setStatus($("#studyStatus"), friendlyError(err.message), "error");
   }
@@ -599,13 +612,20 @@ async function startStudy(reviewAll = false) {
     state.uncapped = !!data.uncapped;
     $("#studyArea").classList.remove("hidden");
     if (!state.queue.length) {
-      setStatus(
-        $("#studyStatus"),
-        reviewAll
-          ? "This deck has no cards you’ve accepted yet. Trust some cards first, then try again."
-          : "Nothing is due right now. Use “Review whole deck again” for an extra pass, or come back later — spacing out practice is the point!",
-        "ok"
-      );
+      const picked = $("#studyDeck").selectedOptions[0]?.textContent || "this deck";
+      const deckName = picked.split(" — ")[0];
+      const cardCount = data.stats?.cards ?? 0;
+      let msg;
+      if (cardCount === 0) {
+        msg = `“${deckName}” has no cards yet, so there is nothing to study. Make cards on the Create tab first.`;
+      } else if (reviewAll) {
+        msg = `“${deckName}” has ${cardCount} cards, but none are accepted yet. Trust some cards on the deck page, then try again.`;
+      } else {
+        msg =
+          `Nothing in “${deckName}” is due right now (${cardCount} cards are scheduled for later). ` +
+          "Use “Review whole deck again” for an extra pass, or come back later — spacing out practice is the point!";
+      }
+      setStatus($("#studyStatus"), msg, cardCount === 0 ? "error" : "ok");
       $("#flashcard").classList.add("hidden");
       $("#gradeRow").classList.add("hidden");
       $("#revealPrompt").classList.add("hidden");

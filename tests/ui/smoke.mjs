@@ -25,6 +25,18 @@ const DECKS = [
   },
 ];
 
+const EMPTY_DECK = {
+  id: "d0",
+  name: "Unfinished deck",
+  source_name: "slides.pdf",
+  source_ext: ".pdf",
+  approach: "approach3",
+  card_count: 0,
+  unverified_count: 0,
+  page_count: 94,
+  stats: { cards: 0, reviewed: 0, due: 0, leeches: 0 },
+};
+
 const CARDS = [
   {
     id: "c1",
@@ -41,7 +53,7 @@ const CARDS = [
 ];
 
 function respond(path) {
-  if (path === "/api/decks") return DECKS;
+  if (path === "/api/decks") return [EMPTY_DECK, ...DECKS];
   if (path === "/api/health")
     return { status: "ok", llm_configured: true, llm_model: "m", embeddings_available: false };
   if (path === "/api/settings")
@@ -121,6 +133,19 @@ const studyTab = window.document.querySelector('[data-tab="study"]');
 studyTab.click();
 await tick();
 await tick();
+const deckSelect = window.document.getElementById("studyDeck");
+check(
+  "empty deck is not preselected",
+  deckSelect.value === DECKS[0].id,
+  `selected ${deckSelect.value}`
+);
+const emptyOption = [...deckSelect.options].find((o) => o.value === EMPTY_DECK.id);
+check("empty deck is listed but disabled", !!emptyOption && emptyOption.disabled);
+check(
+  "deck options say how many cards",
+  deckSelect.options[1].textContent.includes("cards"),
+  deckSelect.options[1].textContent
+);
 window.document.getElementById("startStudy").click();
 await tick();
 await tick();
