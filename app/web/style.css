@@ -282,6 +282,31 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
 }
 .inline-field input { width: 5rem; margin-top: 0; padding: 0.38rem 0.5rem; }
 
+/* ---------- notices ---------- */
+.banner {
+  display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: baseline;
+  border: 1px solid var(--line); border-left-width: 4px;
+  border-radius: var(--radius-sm); padding: 0.6rem 0.8rem;
+  font-size: 0.82rem; color: var(--text-2); line-height: 1.45;
+  margin: 0.2rem 0 0.7rem;
+}
+.banner strong { color: var(--text); }
+.banner.warn { border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.08); }
+.banner.warn strong { color: var(--warn); }
+.banner.ok { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
+.banner.ok strong { color: var(--good); }
+
+.unfinished-list { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.6rem; }
+.unfinished-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
+  flex-wrap: wrap;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem; background: var(--panel-2);
+}
+.unfinished-main { min-width: 0; }
+.unfinished-name { font-weight: 650; font-size: 0.88rem; }
+.unfinished-meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.1rem; }
+
 /* ---------- badges & pills ---------- */
 .badge {
   display: inline-block; padding: 0.1rem 0.48rem; border-radius: 999px;
@@ -305,31 +330,43 @@ button.ghost:hover, .file-button:hover { color: var(--text); border-color: var(-
   padding-right: 0.25rem;
 }
 /* Once one page is expanded, let the list grow instead of squeezing it. */
-.page-list.expanded { max-height: 78vh; }
+.page-list.expanded { max-height: 82vh; }
 .page-item {
   border: 1px solid var(--line); border-radius: var(--radius-sm);
   padding: 0.65rem 0.8rem; background: var(--panel-2);
 }
+.page-item.collapsed { cursor: pointer; }
 .page-head {
   display: flex; justify-content: space-between; gap: 1rem;
   font-size: 0.74rem; color: var(--muted); font-weight: 650;
 }
+/* The whole strip is the hit area, so the toggle is impossible to miss. */
+.page-toggle {
+  display: flex; align-items: center; gap: 0.4rem;
+  width: 100%; margin-top: 0.35rem; padding: 0.28rem 0.5rem;
+  font: inherit; font-size: 0.75rem; font-weight: 700; text-align: left;
+  cursor: pointer; color: var(--accent);
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px dashed rgba(148, 163, 184, 0.35); border-radius: 6px;
+}
+.page-toggle:hover { color: var(--text); border-color: var(--accent); }
+.page-toggle .chev { font-size: 0.7rem; }
+.page-toggle .toggle-count { color: var(--muted); font-weight: 600; }
 .page-preview {
-  font-size: 0.86rem; margin-top: 0.35rem; color: var(--text-2);
-  white-space: pre-wrap; max-height: 16em; overflow: auto;
-  line-height: 1.45; scrollbar-width: thin;
+  font-size: 0.86rem; margin-top: 0.4rem; color: var(--text-2);
+  white-space: pre-wrap; line-height: 1.45;
 }
 .page-item.collapsed .page-preview {
-  max-height: 3.6em; overflow: hidden;
+  max-height: 4.5em; overflow: hidden;
   -webkit-mask-image: linear-gradient(#000 70%, transparent);
   mask-image: linear-gradient(#000 70%, transparent);
 }
-.page-expand {
-  margin-top: 0.45rem; font: inherit; font-size: 0.74rem; font-weight: 650;
-  cursor: pointer; color: var(--accent); background: none;
-  border: 0; border-bottom: 1px dotted currentColor; padding: 0;
+/* Expanded: show the lot, in a reading pane you scroll inside. */
+.page-item.expanded .page-preview {
+  max-height: 60vh; overflow: auto; padding-right: 0.3rem;
+  scrollbar-width: thin;
+  background: var(--panel); border-radius: 6px; padding: 0.5rem 0.6rem;
 }
-.page-expand:hover { color: var(--text); }
 
 /* ---------- report ---------- */
 .report-grid {

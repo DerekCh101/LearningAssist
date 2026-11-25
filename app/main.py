@@ -204,7 +204,12 @@ async def create_deck(
         files.sanitize_filename(filename),
         ext,
         approach,
-        meta={"original_filename": filename, "bytes": len(data)},
+        meta={
+            "original_filename": filename,
+            "bytes": len(data),
+            # Remembered so "Continue" restores the same settings you chose.
+            "cards_per_page": cards_per_page,
+        },
     )
     for page, quality in assessed:
         db.add_page(deck_id, page.page_no, page.text, quality, page.meta)

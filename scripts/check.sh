@@ -19,6 +19,7 @@ PY
 echo "== ui smoke =="
 if [ -d node_modules/jsdom ]; then
   node tests/ui/smoke.mjs
+  node tests/ui/layout.mjs
 else
   echo "skipped (run: npm install)"
 fi

@@ -115,7 +115,12 @@ function activateTab(btn) {
 /* ---------- create: upload ---------- */
 function initGenerate() {
   $("#uploadBtn").addEventListener("click", uploadDeck);
-  $("#generateBtn").addEventListener("click", generateCards);
+  $("#generateBtn").addEventListener("click", () => {
+    if (state.deckId) return generateCards();
+    // No deck loaded: point at the unfinished list instead of doing nothing.
+    toast("Pick a deck under “Continue”, or upload slides first.", "error");
+    $("#unfinishedPanel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   $("#acceptAll").addEventListener("click", () => bulkAction("accept"));
   $("#deleteUnverified").addEventListener("click", () => bulkAction("delete_unverified"));
   $("#pageFilter").addEventListener("input", applyCardFilters);
@@ -180,9 +185,11 @@ async function uploadDeck() {
     $("#extractResult").classList.remove("hidden");
     $("#cardReview").classList.add("hidden");
     $("#genReport").classList.add("hidden");
+    loadUnfinished();
     const readable = data.pages.filter((p) => p.quality !== "empty").length;
+    updateNoCardsWarning(data.pages.length, 0);
     setStatus(status, `Read ${readable} page${readable === 1 ? "" : "s"} from “${data.deck.name}”.`, "ok");
-    toast(`“${data.deck.name}” is ready — now make the cards.`);
+    toast(`“${data.deck.name}” is saved — press “Make flashcards” for the cards.`);
   } catch (err) {
     setStatus(status, friendlyError(err.message), "error");
   } finally {
@@ -197,28 +204,137 @@ function renderPages(pages) {
   list.innerHTML = pages
     .map((p) => {
       const full = p.text || p.preview || "";
-      // Only offer expansion when there is more text than the preview shows.
-      const canExpand = full.length > 320;
+      // The toggle is always there: a short page needs no room, a long one
+      // needs the reader to know the button exists.
+      const chars = full.length;
       return `
-      <div class="page-item${canExpand ? " collapsed" : ""}" data-page="${p.page_no}">
+      <div class="page-item collapsed" data-page="${p.page_no}">
         <div class="page-head">
           <span>Page ${p.page_no}</span>
-          <span><span class="badge ${esc(p.quality)}">${esc(label[p.quality] || p.quality)}</span> · ${p.chars} characters</span>
+          <span><span class="badge ${esc(p.quality)}">${esc(label[p.quality] || p.quality)}</span> · ${chars} characters</span>
         </div>
+        <button class="page-toggle" type="button" aria-expanded="false">
+          <span class="chev">▸</span>
+          <span class="toggle-label">Show full text</span>
+          <span class="toggle-count">(${chars} characters)</span>
+        </button>
         <div class="page-preview">${esc(full) || "<em>(no readable text)</em>"}</div>
-        ${canExpand ? `<button class="page-expand" type="button">Show full text</button>` : ""}
       </div>`;
     })
     .join("");
 
-  list.querySelectorAll(".page-expand").forEach((btn) => {
-    btn.addEventListener("click", () => {
+  const setOpen = (item, open) => {
+    item.classList.toggle("collapsed", !open);
+    item.classList.toggle("expanded", open);
+    const btn = $(".page-toggle", item);
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(open));
+      $(".chev", btn).textContent = open ? "▾" : "▸";
+      $(".toggle-label", btn).textContent = open ? "Hide text" : "Show full text";
+    }
+    list.classList.toggle("expanded", !!list.querySelector(".page-item.expanded"));
+  };
+
+  list.querySelectorAll(".page-toggle").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const item = btn.closest(".page-item");
-      const open = item.classList.toggle("collapsed") === false;
-      btn.textContent = open ? "Show less" : "Show full text";
-      list.classList.toggle("expanded", !!list.querySelector(".page-item:not(.collapsed)"));
+      setOpen(item, item.classList.contains("collapsed"));
     });
   });
+
+  // Clicking the faded text also opens it — the obvious thing to try.
+  list.querySelectorAll(".page-item .page-preview").forEach((preview) => {
+    preview.addEventListener("click", () => {
+      const item = preview.closest(".page-item");
+      setOpen(item, item.classList.contains("collapsed"));
+    });
+  });
+
+  // The warning only applies to a deck that has no cards yet.
+  updateNoCardsWarning(pages.length, 0);
+}
+
+/* ---------- "pages saved but no cards" warning ---------- */
+function updateNoCardsWarning(pageCount, cardCount) {
+  const banner = $("#noCardsWarning");
+  if (!banner) return;
+  if (cardCount > 0) {
+    banner.className = "banner ok";
+    $("#noCardsTitle").textContent = `Saved: ${cardCount} card${cardCount === 1 ? "" : "s"} from ${pageCount} page${pageCount === 1 ? "" : "s"}.`;
+    $("#noCardsBody").textContent = "These are stored — you can leave this page and come back to them on the Decks tab.";
+    return;
+  }
+  banner.className = "banner warn";
+  $("#noCardsTitle").textContent =
+    `${pageCount} page${pageCount === 1 ? "" : "s"} saved — no cards yet.`;
+  $("#noCardsBody").textContent =
+    "Your pages are stored safely, so leaving this page loses nothing. Cards are only made when you press “Make flashcards”.";
+}
+
+/* ---------- unfinished decks ---------- */
+async function loadUnfinished() {
+  const panel = $("#unfinishedPanel");
+  if (!panel) return;
+  let decks;
+  try {
+    decks = await api("/api/decks");
+  } catch {
+    panel.classList.add("hidden");
+    return;
+  }
+  const open = (decks || []).filter(
+    (d) => (d.page_count || 0) > 0 && (d.card_count || 0) + (d.unverified_count || 0) === 0
+  );
+  if (!open.length) {
+    panel.classList.add("hidden");
+    return;
+  }
+  $("#unfinishedList").innerHTML = open
+    .slice(0, 8)
+    .map(
+      (d) => `
+      <div class="unfinished-item">
+        <div class="unfinished-main">
+          <div class="unfinished-name">${esc(d.name)}</div>
+          <div class="unfinished-meta">${d.page_count} page${d.page_count === 1 ? "" : "s"} saved · no cards yet</div>
+        </div>
+        <button class="ghost continue-deck" type="button" data-deck="${esc(d.id)}">Continue →</button>
+      </div>`
+    )
+    .join("");
+  $("#unfinishedList")
+    .querySelectorAll(".continue-deck")
+    .forEach((btn) => btn.addEventListener("click", () => resumeDeck(btn.dataset.deck)));
+  panel.classList.remove("hidden");
+}
+
+async function resumeDeck(deckId) {
+  const status = $("#uploadStatus");
+  try {
+    const data = await api(`/api/decks/${deckId}`);
+    state.deckId = data.deck.id;
+    state.deckName = data.deck.name;
+    state.cards = data.cards || [];
+    $("#deckName").value = data.deck.name || "";
+    if (data.deck.approach) $("#approach").value = data.deck.approach;
+    if (data.deck.meta && data.deck.meta.cards_per_page) $("#cardsPerPage").value = String(data.deck.meta.cards_per_page);
+    renderPages(data.pages);
+    $("#extractResult").classList.remove("hidden");
+    updateNoCardsWarning(data.pages.length, state.cards.length);
+    if (state.cards.length) {
+      renderCards(state.cards);
+      $("#cardReview").classList.remove("hidden");
+    } else {
+      $("#cardReview").classList.add("hidden");
+    }
+    $("#genReport").classList.add("hidden");
+    setStatus(status, `Picked up “${data.deck.name}” — ${data.pages.length} pages are already saved.`, "ok");
+    $("#extractResult").scrollIntoView({ behavior: "smooth", block: "start" });
+    toast(`Continuing “${data.deck.name}”. Press “Make flashcards” when ready.`);
+  } catch (err) {
+    setStatus(status, friendlyError(err.message), "error");
+  }
 }
 
 async function generateCards() {
@@ -250,6 +366,8 @@ async function generateCards() {
     renderReport(data.report);
     renderCards(data.cards);
     renderPageSummaryFromCards(data.cards);
+    updateNoCardsWarning(data.report.pages ?? data.pages.length, data.cards.length);
+    loadUnfinished();
     $("#genReport").classList.remove("hidden");
     $("#cardReview").classList.remove("hidden");
     const ok = data.report.accepted;
@@ -818,6 +936,7 @@ function initSettings() {
 /* ---------- boot ---------- */
 initTabs();
 initGenerate();
+loadUnfinished();
 initStudy();
 initSettings();
 $("#refreshDecks").addEventListener("click", loadDecks);

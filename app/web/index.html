@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d12" />
   <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css?v=5" />
+  <link rel="stylesheet" href="/static/style.css?v=6" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -85,8 +85,18 @@
         <p id="uploadStatus" class="status" role="status"></p>
       </div>
 
+      <div id="unfinishedPanel" class="card-panel hidden">
+        <h3 class="panel-title">Decks with pages but no cards yet</h3>
+        <p class="hint">These uploads are saved. You read the pages, but never made cards. Pick one up where you left off — no need to upload again.</p>
+        <div id="unfinishedList" class="unfinished-list"></div>
+      </div>
+
       <div id="extractResult" class="card-panel hidden">
         <h3 class="panel-title">What we found on each page</h3>
+        <div id="noCardsWarning" class="banner warn" role="status">
+          <strong id="noCardsTitle">Pages saved — no cards yet.</strong>
+          <span id="noCardsBody">Nothing is lost: your pages are stored in the database. Cards only exist once you press “Make flashcards”.</span>
+        </div>
         <p class="hint">Pages marked <span class="badge sparse">thin text</span> had little readable text; <span class="badge empty">no text</span> were skipped.</p>
         <div id="pageList" class="page-list"></div>
         <button id="generateBtn" class="primary">Make flashcards</button>
@@ -212,6 +222,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=6"></script>
 </body>
 </html>

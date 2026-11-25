@@ -37,6 +37,22 @@ const EMPTY_DECK = {
   stats: { cards: 0, reviewed: 0, due: 0, leeches: 0 },
 };
 
+const LONG_TEXT = "Energy is minimised. ".repeat(120);
+const UNFINISHED_DECK = {
+  deck: { id: "d0", name: "Unfinished deck", approach: "approach3", meta: { cards_per_page: 2 } },
+  pages: [
+    {
+      page_no: 1,
+      quality: "good",
+      chars: LONG_TEXT.length,
+      text: LONG_TEXT,
+      preview: LONG_TEXT.slice(0, 280),
+    },
+  ],
+  cards: [],
+  stats: { cards: 0, reviewed: 0, due: 0, leeches: 0 },
+};
+
 const CARDS = [
   {
     id: "c1",
@@ -66,6 +82,7 @@ const CARDS = [
 
 function respond(path) {
   if (path === "/api/decks") return [EMPTY_DECK, ...DECKS];
+  if (path === "/api/decks/d0") return UNFINISHED_DECK;
   if (path === "/api/health")
     return { status: "ok", llm_configured: true, llm_model: "m", embeddings_available: false };
   if (path === "/api/settings")
@@ -234,6 +251,42 @@ check(
   "can still look back after finishing",
   window.document.getElementById("studyPosition").textContent.trim() === "2 / 2"
 );
+
+// ---- Pass 1: unfinished decks, no-cards warning, page expansion ----
+check("unfinished deck listed with Continue", !!window.document.querySelector(".continue-deck"));
+const continueBtn = window.document.querySelector('.continue-deck[data-deck="d0"]');
+check(
+  "Continue targets the zero-card deck",
+  !!continueBtn && continueBtn.dataset.deck === "d0"
+);
+
+continueBtn.click();
+await tick();
+await tick();
+
+check(
+  "Continue loads the saved pages",
+  !window.document.getElementById("extractResult").classList.contains("hidden") &&
+    window.document.querySelectorAll("#pageList .page-item").length === 1
+);
+check(
+  "Continue restores the saved cards-per-page",
+  window.document.getElementById("cardsPerPage").value === "2"
+);
+check(
+  "warning says pages saved but no cards",
+  window.document.getElementById("noCardsTitle").textContent.includes("no cards yet")
+);
+const toggle = window.document.querySelector("#pageList .page-toggle");
+check("full-text toggle is always rendered", !!toggle);
+const item = toggle.closest(".page-item");
+check("page starts collapsed", item.classList.contains("collapsed"));
+toggle.click();
+check("toggle expands the page", item.classList.contains("expanded"));
+check("toggle label flips to Hide text", toggle.textContent.includes("Hide text"));
+check("full text is in the DOM in full", item.querySelector(".page-preview").textContent.length === LONG_TEXT.length);
+toggle.click();
+check("toggle collapses again", item.classList.contains("collapsed"));
 
 if (failures) {
   console.error(`\n${failures} UI check(s) failed`);
