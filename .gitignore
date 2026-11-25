@@ -24,3 +24,7 @@ package-lock.json
 # Lecture slides: copyright course material, kept local only
 Lecture*.pdf
 Lecture*.pptx
+
+# generated slide renders (rebuild with scripts/make_slides.py)
+slides/*.png
+slides/*.pdf
