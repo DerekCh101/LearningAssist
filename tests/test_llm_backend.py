@@ -44,6 +44,24 @@ def test_settings_never_echo_a_key():
         assert set(backend) == {"name", "model"}
 
 
+def test_settings_describe_the_active_backend_not_the_remote_default():
+    """The panel once showed the remote URL while the local model was active,
+    so the same screen contradicted itself in two places."""
+    original = settings.llm_backend
+    try:
+        settings.llm_backend = "local"
+        local = client.get("/api/settings").json()
+        assert local["llm_model"] == settings.llm_local_model
+        assert local["llm_base_url"] == settings.llm_local_base_url
+
+        settings.llm_backend = "remote"
+        remote = client.get("/api/settings").json()
+        assert remote["llm_model"] == settings.llm_model
+        assert remote["llm_base_url"] == settings.llm_base_url
+    finally:
+        settings.llm_backend = original
+
+
 def test_unknown_env_backend_falls_back_to_remote():
     # A stale name in .env must not stop the app starting.
     assert active_backend("nonsense")["name"] == "remote"

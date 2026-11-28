@@ -973,7 +973,7 @@ async function loadSettings() {
       ? "set (never shown)"
       : "not set — rules-only mode works without it";
     $("#sysStatus").innerHTML = `
-      <div><span>AI service</span><span><span class="dot ${s.llm_model ? "on" : "off"}"></span>${esc(s.llm_model || "not set")}</span></div>
+      <div><span>AI service</span><span><span class="dot ${s.llm_model ? "on" : "off"}"></span>${esc(s.llm_model || "not set")}${s.llm_backend === "local" ? " (on this computer)" : ""}</span></div>
       <div><span>Secret key</span><span><span class="dot ${s.llm_api_key_set ? "on" : "off"}"></span>${s.llm_api_key_set ? "set on this computer" : "missing"}</span></div>
       <div><span>Answer checking</span><span><span class="dot ${health.embeddings_available ? "on" : "off"}"></span>${health.embeddings_available ? "full (AI + word matching)" : "word matching only"}</span></div>
       <div><span>Where your files go</span><span>stored on this computer only</span></div>
@@ -1017,6 +1017,9 @@ function initSettings() {
         body: JSON.stringify({ llm_backend: name }),
       });
       syncBackendSelect(next);
+      // Re-read both panels so the service/model rows are not stale after a
+      // switch. The hint alone changing made the page contradict itself.
+      await loadSettings();
       setStatus(
         $("#settingsStatus"),
         name === "local" ? "Now using the local model." : "Now using the remote model.",

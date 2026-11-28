@@ -112,12 +112,14 @@ def health() -> dict[str, Any]:
 
 @app.get("/api/settings")
 def get_settings() -> dict[str, Any]:
-    key = settings.llm_api_key
     active = active_backend(settings.llm_backend)
     return {
-        "llm_base_url": settings.llm_base_url,
-        "llm_model": settings.llm_model,
-        "llm_api_key_set": bool(key),
+        # These describe the connection actually in use, not the remote default.
+        # Showing the remote URL while the local model is active made the panel
+        # contradict the backend picker on the same screen.
+        "llm_base_url": active["base_url"],
+        "llm_model": active["model"],
+        "llm_api_key_set": bool(active["api_key"]),
         # Never echo any part of the key. Even a hint narrows a guess.
         "llm_connection_locked": True,
         # The active backend and the names the browser may choose between.

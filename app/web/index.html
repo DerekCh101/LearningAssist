@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d12" />
   <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css?v=13" />
+  <link rel="stylesheet" href="/static/style.css?v=14" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -206,7 +206,7 @@
           <div><dt>Model</dt><dd id="setModelShow">—</dd></div>
           <div><dt>Secret key</dt><dd id="setKeyShow">—</dd></div>
         </dl>
-        <p class="hint">To use a different service or key, edit <code>LA_LLM_BASE_URL</code>, <code>LA_LLM_MODEL</code> and <code>LA_LLM_API_KEY</code> in the <code>.env</code> file, then restart the app.</p>
+        <p class="hint">To change either connection, edit <code>.env</code> — <code>LA_LLM_BASE_URL</code>, <code>LA_LLM_MODEL</code> and <code>LA_LLM_API_KEY</code> for the remote service, or <code>LA_LLM_LOCAL_*</code> for the local model — then restart the app.</p>
       </div>
       <div class="card-panel">
         <h3 class="panel-title">Which AI runs</h3>
@@ -236,6 +236,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>
