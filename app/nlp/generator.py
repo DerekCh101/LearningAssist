@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 
-from app.config import settings
+from app.config import active_backend, settings
 from app.nlp.cache import ResponseCache
 from app.nlp.prompts import RETRY_SUFFIX, SYSTEM_PROMPT, USER_TEMPLATE
 
@@ -114,9 +114,13 @@ class LLMClient:
         timeout: float | None = None,
         cache: ResponseCache | None = None,
     ):
-        self.base_url = (base_url or settings.llm_base_url).rstrip("/")
-        self.model = model or settings.llm_model
-        self.api_key = api_key if api_key is not None else settings.llm_api_key
+        # Resolve the active backend first, so switching it in the browser takes
+        # effect for the next request without a restart. An explicit base_url
+        # argument still wins, which keeps the tests and scripts independent.
+        active = active_backend(settings.llm_backend)
+        self.base_url = (base_url or active["base_url"]).rstrip("/")
+        self.model = model or active["model"]
+        self.api_key = api_key if api_key is not None else active["api_key"]
         self.temperature = settings.llm_temperature if temperature is None else temperature
         self.timeout = settings.llm_timeout if timeout is None else timeout
         self.cache = cache if cache is not None else ResponseCache()

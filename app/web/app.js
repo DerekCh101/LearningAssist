@@ -978,14 +978,56 @@ async function loadSettings() {
       <div><span>Answer checking</span><span><span class="dot ${health.embeddings_available ? "on" : "off"}"></span>${health.embeddings_available ? "full (AI + word matching)" : "word matching only"}</span></div>
       <div><span>Where your files go</span><span>stored on this computer only</span></div>
     `;
+    syncBackendSelect(s);
   } catch (err) {
     setStatus($("#settingsStatus"), friendlyError(err.message), "error");
   }
 }
 
+/** Reflect the active backend in the picker, and say what it means. */
+function syncBackendSelect(s) {
+  const select = $("#setBackend");
+  const hint = $("#setBackendHint");
+  if (!select || !hint) return;
+  select.value = s.llm_backend || "remote";
+  const chosen = (s.llm_backends || []).find((b) => b.name === select.value);
+  if (select.value === "local") {
+    hint.textContent = chosen
+      ? `Local model "${chosen.model}". Nothing leaves this computer. Slower and far less accurate than the remote model, so expect weaker cards.`
+      : "Local model. Nothing leaves this computer.";
+  } else {
+    hint.textContent = chosen
+      ? `Remote model "${chosen.model}". Page text is sent to the service; the deck never leaves this computer.`
+      : "Remote model.";
+  }
+}
+
 function initSettings() {
   // The AI address, model and key are read from the environment and are not
-  // editable from the browser, so there is nothing to submit here.
+  // editable from the browser. Only the choice between the two pre-configured
+  // connections can change, and it is sent as a name.
+  const select = $("#setBackend");
+  if (!select) return;
+  select.addEventListener("change", async () => {
+    const name = select.value;
+    try {
+      const next = await api("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ llm_backend: name }),
+      });
+      syncBackendSelect(next);
+      setStatus(
+        $("#settingsStatus"),
+        name === "local" ? "Now using the local model." : "Now using the remote model.",
+        "ok"
+      );
+      toast(name === "local" ? "Local model selected" : "Remote model selected");
+    } catch (err) {
+      setStatus($("#settingsStatus"), friendlyError(err.message), "error");
+      toast(friendlyError(err.message), "error");
+    }
+  });
 }
 
 /* ---------- boot ---------- */

@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import security
-from app.config import settings
+from app.config import BACKENDS, active_backend, settings
 from app.ingestion.extract import ExtractionError, extract, with_quality
 from app.nlp.approaches import APPROACHES, run_approach
 from app.nlp.generator import LLMClient, LLMError
@@ -91,6 +91,8 @@ class SettingsUpdate(BaseModel):
     llm_base_url: str | None = None
     llm_model: str | None = None
     llm_api_key: str | None = None
+    # A backend NAME ("remote" / "local"), never a URL. See update_settings.
+    llm_backend: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -111,12 +113,18 @@ def health() -> dict[str, Any]:
 @app.get("/api/settings")
 def get_settings() -> dict[str, Any]:
     key = settings.llm_api_key
+    active = active_backend(settings.llm_backend)
     return {
         "llm_base_url": settings.llm_base_url,
         "llm_model": settings.llm_model,
         "llm_api_key_set": bool(key),
         # Never echo any part of the key. Even a hint narrows a guess.
         "llm_connection_locked": True,
+        # The active backend and the names the browser may choose between.
+        "llm_backend": active["name"],
+        "llm_backends": [
+            {"name": name, "model": active_backend(name)["model"]} for name in BACKENDS
+        ],
         "cards_per_page": settings.cards_per_page,
         "tfidf_min_similarity": settings.tfidf_min_similarity,
         "embed_min_similarity": settings.embed_min_similarity,
@@ -145,6 +153,18 @@ def update_settings(body: SettingsUpdate) -> dict[str, Any]:
                 "LA_LLM_API_KEY) and restart the app."
             ),
         )
+
+    # Switching between two pre-configured backends is allowed because the
+    # browser sends a NAME, never an address or a key. Both endpoints and both
+    # keys are read from .env at startup, so a visitor still cannot redirect the
+    # key to a server they control.
+    if body.llm_backend is not None:
+        if body.llm_backend not in BACKENDS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown AI backend '{body.llm_backend}'. Choose one of: {', '.join(BACKENDS)}.",
+            )
+        settings.llm_backend = body.llm_backend
 
     overrides = load_overrides(settings.data_dir)
     save_overrides(settings.data_dir, overrides)

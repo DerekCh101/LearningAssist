@@ -34,6 +34,18 @@ class Settings:
     llm_timeout: float = float(os.environ.get("LA_LLM_TIMEOUT", "120"))
     # When empty, the app still works with Approach 1 only.
 
+    # --- Named AI backends --------------------------------------------------
+    # The browser may switch between these by name, but never supplies a URL or
+    # a key: those stay in this file. Letting a visitor post an address would let
+    # them point the app at their own server and receive the saved key in the
+    # Authorization header.
+    llm_backend: str = os.environ.get("LA_LLM_BACKEND", "remote").strip().lower()
+    llm_local_base_url: str = os.environ.get(
+        "LA_LLM_LOCAL_BASE_URL", "http://127.0.0.1:11434/v1"
+    )
+    llm_local_model: str = os.environ.get("LA_LLM_LOCAL_MODEL", "qwen2.5:0.5b")
+    llm_local_api_key: str = os.environ.get("LA_LLM_LOCAL_API_KEY", "ollama")
+
     # --- Generation ---------------------------------------------------------
     cards_per_page: int = int(os.environ.get("LA_CARDS_PER_PAGE", "3"))
     max_segment_chars: int = int(os.environ.get("LA_MAX_SEGMENT_CHARS", "1200"))
@@ -74,6 +86,32 @@ class Settings:
     @property
     def llm_configured(self) -> bool:
         return bool(self.llm_base_url and self.llm_model)
+
+
+BACKENDS = ("remote", "local")
+
+
+def active_backend(name: str | None = None) -> dict[str, str]:
+    """Return the connection details for a named backend.
+
+    Only two names are accepted. Anything else falls back to `remote` rather
+    than raising, because a stale value in `.env` should not stop the app from
+    starting with the approach that needs no local model.
+    """
+    chosen = (name or settings.llm_backend or "remote").strip().lower()
+    if chosen == "local":
+        return {
+            "name": "local",
+            "base_url": settings.llm_local_base_url,
+            "model": settings.llm_local_model,
+            "api_key": settings.llm_local_api_key,
+        }
+    return {
+        "name": "remote",
+        "base_url": settings.llm_base_url,
+        "model": settings.llm_model,
+        "api_key": settings.llm_api_key,
+    }
 
 
 settings = Settings()

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b0d12" />
   <title>LearningAssist — turn your slides into flashcards</title>
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
-  <link rel="stylesheet" href="/static/style.css?v=12" />
+  <link rel="stylesheet" href="/static/style.css?v=13" />
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -209,6 +209,19 @@
         <p class="hint">To use a different service or key, edit <code>LA_LLM_BASE_URL</code>, <code>LA_LLM_MODEL</code> and <code>LA_LLM_API_KEY</code> in the <code>.env</code> file, then restart the app.</p>
       </div>
       <div class="card-panel">
+        <h3 class="panel-title">Which AI runs</h3>
+        <p class="hint">Switch between two connections that are already set up on this computer. This page sends only the <em>name</em> of a connection, never an address or a key, so the safety rule above still holds.</p>
+        <label class="field">
+          <span>Connection</span>
+          <select id="setBackend">
+            <option value="remote">Remote model (higher quality)</option>
+            <option value="local">Local model (nothing leaves this computer)</option>
+          </select>
+        </label>
+        <p class="hint" id="setBackendHint">—</p>
+        <p id="settingsStatus" class="status" role="status"></p>
+      </div>
+      <div class="card-panel">
         <h3 class="panel-title">Status</h3>
         <div id="sysStatus"></div>
       </div>
@@ -223,6 +236,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>
