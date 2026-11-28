@@ -278,9 +278,40 @@ def topic_coverage(answer: str, source: str) -> float:
 
 
 def _quantity_signature(text: str) -> tuple[set[str], set[str]]:
-    labels = set(re.findall(r"[A-Za-z]\w*", text))
+    """Pull out (labels, numbers) as ordered lists so a *swap* is detectable.
+
+    Sets alone were not enough: the answer "converges to 1" only checked that
+    "1" appeared somewhere on the page, and it did ("b < 1"). Pairing each
+    number with the word before it catches value changes.
+    """
+    pairs = re.findall(r"([A-Za-z]+)\s*(?:=|:|is|of|to|by)?\s*(\d+(?:\.\d+)?)", text)
+    labelled = {f"{w.lower()}={n}" for w, n in pairs}
     numbers = set(re.findall(r"(?<![A-Za-z0-9])\d+(?:\.\d+)?", text))
-    return labels, numbers
+    return labelled, numbers
+
+
+def _numbers_agree(answer: str, source: str) -> bool:
+    """Flag a number the page never states, or a value that contradicts it.
+
+    Deliberately conservative: the answer may mention *fewer* values than the
+    page (a real card often states only the conclusion), so strict containment
+    stays in `quantity_supported`. Here we only catch a number absent from the
+    page, and a label the page gives a *different* value to ("converges to 1"
+    when the page says "converges to 0").
+    """
+    a_labelled, a_numbers = _quantity_signature(answer)
+    s_labelled, s_numbers = _quantity_signature(source)
+    if not a_numbers.issubset(s_numbers):
+        return False
+    s_by_label = {}
+    for item in s_labelled:
+        label, value = item.split("=", 1)
+        s_by_label.setdefault(label, set()).add(value)
+    for item in a_labelled:
+        label, value = item.split("=", 1)
+        if label in s_by_label and value not in s_by_label[label]:
+            return False
+    return True
 
 
 def quantity_supported(answer: str, source: str) -> bool:
@@ -291,9 +322,7 @@ def quantity_supported(answer: str, source: str) -> bool:
     judged by `invention_risk` instead: a paraphrase may legitimately use a
     synonym the slide never prints.
     """
-    _, a_numbers = _quantity_signature(answer)
-    _, s_numbers = _quantity_signature(source)
-    if not a_numbers.issubset(s_numbers):
+    if not _numbers_agree(answer, source):
         return False
     # Match whole words only: "input" must not count as found because the page
     # contains "Linear" ("lin-ear" is not "input").
@@ -486,8 +515,28 @@ def verify_answer(
     if is_meta_question(answer):
         return VerificationResult(False, 0.0, tfidf, emb, "answer is a meta-comment, not course content")
 
-    # High verbatim overlap always passes; otherwise require similarity gates.
-    if containment >= 0.5:
+    # The guards run BEFORE the "it copies the page" shortcut. A near-copy with
+    # one value changed ("bounded by 7") has high overlap, so checking it after
+    # the shortcut let invented numbers through.
+    quantities_ok = quantity_supported(answer, source)
+    if is_formula_only(answer):
+        ok = formula_supported(answer, source)
+        return VerificationResult(
+            ok,
+            0.6 if ok else 0.0,
+            tfidf,
+            emb,
+            "formula matches the page" if ok else "formula uses numbers or symbols not on the page",
+        )
+    if not quantities_ok:
+        return VerificationResult(
+            False, score, tfidf, emb,
+            "answer contains a number or name that is not on the page",
+        )
+    negations_ok = negation_supported(answer, source)
+
+    # High verbatim overlap passes, provided it negates nothing the page asserts.
+    if containment >= 0.5 and negations_ok:
         return VerificationResult(True, max(score, 0.6), tfidf, emb, "verbatim support")
 
     # Short answers ("It mitigates overfitting.") carry few tokens, so TF-IDF is
@@ -505,20 +554,10 @@ def verify_answer(
     # Two guards decide whether the answer is *about* this page at all:
     #   * `quantity_supported` - numbers and proper names must match exactly;
     #   * `invention_risk`     - the substance must not be mostly new words.
+    # (quantities_ok and negations_ok were already checked above.)
     novel = unsupported_terms(answer, source)
-    quantities_ok = quantity_supported(answer, source)
-    if is_formula_only(answer):
-        ok = formula_supported(answer, source)
-        return VerificationResult(
-            ok,
-            0.6 if ok else 0.0,
-            tfidf,
-            emb,
-            "formula matches the page" if ok else "formula uses numbers or symbols not on the page",
-        )
     invented = invention_risk(answer, source)
-    negations_ok = negation_supported(answer, source)
-    grounded = not novel and quantities_ok and not invented and negations_ok
+    grounded = not novel and not invented and negations_ok
     if coverage >= 0.8 and len(_topic_tokens(answer)) >= 2 and grounded:
         return VerificationResult(
             True, max(score, 0.55), tfidf, emb, "key terms all appear on the page"

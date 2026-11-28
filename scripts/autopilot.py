@@ -84,9 +84,23 @@ def negative_control(pages: list) -> dict[str, float]:
     """Sanity check: invented answers must NOT verify against the slides.
 
     Guards against "fixing" precision by loosening verification until anything passes.
+    A wholly unrelated sentence is the easy case. The harder case, and the one a
+    learner would actually be misled by, is a *near-copy* of the page with one
+    value changed ("bounded by 7") - that is the one that shorts-circuit the
+    verbatim check, so it is tested too.
     """
-    fake = "Quantum entanglement enables faster-than-light chess strategies."
-    scores = [verify_answer(fake, p.text, use_embeddings=False) for p in pages[:5]]
+    fakes: list[str] = []
+    for p in pages[:5]:
+        text = " ".join((p.text or "").split())
+        if not text:
+            continue
+        head = text[:60]
+        # Same wording as the page, with an invented number appended.
+        fakes.append(f"{head} by 7.")
+        # Same wording, with a claim negated.
+        fakes.append(f"{head} is not always true.")
+    fakes.append("Quantum entanglement enables faster-than-light chess strategies.")
+    scores = [verify_answer(f, p.text, use_embeddings=False) for f in fakes for p in pages[:1]]
     return {
         "false_accepts": sum(1 for r in scores if r.accepted),
         "checked": len(scores),
