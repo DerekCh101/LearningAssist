@@ -68,7 +68,7 @@ Optional embedding-based verification:
 uv sync --extra embeddings
 ```
 
-## The three approaches (from the project scope)
+## The three approaches
 
 | | Method | Hallucination resistance | Coverage | Labeled data |
 |---|---|---|---|---|
@@ -93,7 +93,7 @@ uv run python scripts/evaluate.py --source data/samples/ml_intro.pdf
 
 Writes `data/evaluation_report.md` with card counts, **grounded precision**
 (share of cards passing support checks), **page coverage**, and a manual
-spot-check table — matching the evaluation criteria in the project scope.
+spot-check table.
 
 ## Tests
 
@@ -101,23 +101,7 @@ spot-check table — matching the evaluation criteria in the project scope.
 uv run pytest
 ```
 
-## Documentation
-
-| Document | Who it is for |
-|---|---|
-| [`docs/README.md`](docs/README.md) | **Start here** — a map of which document answers which question, and where each project deliverable draws from. |
-| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | Anyone — plain-English explanation of the idea, the three methods, the checking machinery, **the formulas (Section 6)**, and the measured improvement loop. No coding assumed. |
-| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) | Students using the app: upload, review, study, export, troubleshooting. |
-| [`docs/PRESENTATION_SCRIPT.md`](docs/PRESENTATION_SCRIPT.md) | The 12–15 minute video, split into four parts with a running clock and handover lines. |
-| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The short three-minute screen recording of the live demo segment. |
-| [`docs/FEEDBACK_LOOP.md`](docs/FEEDBACK_LOOP.md) | The evidence: before/after results on two real lecture decks, plus the negative control. |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Developers: data flow, a formula summary, trust boundaries, degradation paths. |
-| `slides/LearningAssist.pptx` | The presentation deck (22 slides), rebuilt with `uv run python scripts/make_slides.py`. |
-
 ## Privacy & security
-
-See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the data flow, trust boundaries
-and threat-model notes.
 
 - Uploads, extracted text, decks and study history stay in `data/` on this machine.
 - No accounts, no sync, no telemetry.

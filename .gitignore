@@ -27,6 +27,10 @@ package-lock.json
 Lecture*.pdf
 Lecture*.pptx
 
-# generated slide renders (rebuild with scripts/make_slides.py)
-slides/*.png
-slides/*.pdf
+# Course write-ups, notes, and the presentation deck stay local only
+docs/
+LOOP.md
+PROGRESS.md
+mainobjective.md
+project_scope.txt
+slides/
