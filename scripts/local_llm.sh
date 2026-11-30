@@ -80,7 +80,7 @@ from app.nlp.approaches import run_approach
 
 deck = Path("data/samples/ml_intro.pdf").expanduser()
 if not deck.exists():
-    raise SystemExit(f"No sample deck at {deck}; put a PDF there first.")
+    raise SystemExit(f"No sample deck at {deck}; run: uv run python scripts/make_sample.py")
 pages = extract(deck)[:5]
 cards, report = run_approach(pages, approach="approach2")
 print(f"{len(pages)} pages -> {len(cards)} cards "
